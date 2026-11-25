@@ -1,5 +1,6 @@
 package org.lineageos.pcfiles.ui
 
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import org.lineageos.pcfiles.FilesViewModel
 import org.lineageos.pcfiles.MenuTarget
 import org.lineageos.pcfiles.PaneState
@@ -70,7 +72,7 @@ class ItemLook(
     val isCut: (String) -> Boolean,
     val iconSize: Int,
     val showPreviews: Boolean,
-    val onDropInto: (FileEntry, List<android.net.Uri>) -> Unit,
+    val onDropInto: (FileEntry, List<Uri>) -> Unit,
 )
 
 @Composable
@@ -180,7 +182,7 @@ private fun SelectionBand(start: Offset, end: Offset) {
     val color = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxSize()) {
         val topLeft = Offset(minOf(start.x, end.x), minOf(start.y, end.y))
-        val size = Size(kotlin.math.abs(end.x - start.x), kotlin.math.abs(end.y - start.y))
+        val size = Size(abs(end.x - start.x), abs(end.y - start.y))
         drawRect(color.copy(alpha = 0.15f), topLeft, size)
         drawRect(color, topLeft, size, style = Stroke(width = 1.dp.toPx()))
     }

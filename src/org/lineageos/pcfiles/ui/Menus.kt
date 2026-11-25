@@ -49,7 +49,6 @@ import org.lineageos.pcfiles.MenuTarget
 import org.lineageos.pcfiles.R
 import org.lineageos.pcfiles.ViewSettings
 import org.lineageos.pcfiles.core.ClipMode
-import org.lineageos.pcfiles.core.DirectoryLister
 import org.lineageos.pcfiles.core.FileEntry
 import org.lineageos.pcfiles.core.FileTypes
 import org.lineageos.pcfiles.core.FilesCommand
@@ -246,7 +245,7 @@ private fun folderEntries(vm: FilesViewModel, path: String): List<MenuEntry?> {
         MenuEntry(context.getString(if (isBookmarked) R.string.action_remove_bookmark else R.string.action_add_bookmark)) { vm.toggleBookmark(path) },
         null,
         MenuEntry(context.getString(R.string.action_properties), Icons.Filled.Info) {
-            vm.showProperties(listOf(DirectoryLister.entryFor(java.io.File(path))))
+            vm.showFolderProperties(path)
         },
     )
 }

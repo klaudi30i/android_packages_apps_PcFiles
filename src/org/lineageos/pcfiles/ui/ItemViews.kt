@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -165,14 +167,17 @@ fun FileListView(vm: FilesViewModel, pane: PaneState, look: ItemLook, handlers: 
     Column(Modifier.fillMaxSize()) {
         ListHeader(columns, Columns.fit(view.sort, pane.kind), vm)
         HorizontalDivider()
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(top = 4.dp, bottom = 56.dp),
-            modifier = Modifier.fillMaxSize().onGloballyPositioned { origin.value = it.positionInRoot() }.itemGestures(layout::indexAt, handlers),
-        ) {
-            items(pane.entries, key = { it.path }) { entry ->
-                ListRow(entry, columns, vm, look, pane.selection.focus == entry.path, roots)
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(top = 4.dp, bottom = 56.dp),
+                modifier = Modifier.fillMaxSize().onGloballyPositioned { origin.value = it.positionInRoot() }.itemGestures(layout::indexAt, handlers),
+            ) {
+                items(pane.entries, key = { it.path }) { entry ->
+                    ListRow(entry, columns, vm, look, pane.selection.focus == entry.path, roots)
+                }
             }
+            VerticalScrollbar(remember(listState) { listState.asScrollable() }, Modifier.align(Alignment.CenterEnd))
         }
     }
 }
@@ -311,6 +316,22 @@ fun FileGridView(vm: FilesViewModel, pane: PaneState, look: ItemLook, handlers: 
         vm.pageRows = ((visible.maxOfOrNull { it.row } ?: 0) - (visible.minOfOrNull { it.row } ?: 0)).coerceAtLeast(1)
     }
     val cellWidth = (look.iconSize + GRID_CELL_EXTRA).coerceAtLeast(GRID_CELL_MIN)
+    Box(Modifier.fillMaxSize()) {
+        ItemGrid(gridState, cellWidth, origin, layout, handlers, pane, look)
+        VerticalScrollbar(remember(gridState) { gridState.asScrollable() }, Modifier.align(Alignment.CenterEnd))
+    }
+}
+
+@Composable
+private fun ItemGrid(
+    gridState: LazyGridState,
+    cellWidth: Int,
+    origin: MutableState<Offset>,
+    layout: ItemLayout,
+    handlers: ItemGestureHandlers,
+    pane: PaneState,
+    look: ItemLook,
+) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(cellWidth.dp),
         state = gridState,

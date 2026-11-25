@@ -1,5 +1,6 @@
 package org.lineageos.pcfiles.ui
 
+import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.lineageos.pcfiles.AppChoice
@@ -281,7 +284,7 @@ private fun PropertiesDialog(vm: FilesViewModel, dialog: FilesDialog.Properties)
     )
 }
 
-private fun sizeText(context: android.content.Context, entries: List<FileEntry>, stats: DirStats?, locale: java.util.Locale): String {
+private fun sizeText(context: Context, entries: List<FileEntry>, stats: DirStats?, locale: Locale): String {
     val single = entries.singleOrNull()
     if (single != null && !single.isDirectory) {
         return context.getString(R.string.property_size_bytes, formatSize(context, single.size, locale), single.size)
@@ -325,7 +328,7 @@ private fun OpenWithDialog(vm: FilesViewModel, dialog: FilesDialog.OpenWith) {
 
 @Composable
 private fun AppRow(app: AppChoice, onClick: () -> Unit) {
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
     val icon = remember(app.component) { drawableToBitmap(app.icon, with(density) { 40.dp.roundToPx() }).asImageBitmap() }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
@@ -386,7 +389,7 @@ private fun ConflictDialog(vm: FilesViewModel, pending: PendingConflict) {
 }
 
 @Composable
-private fun ConflictSide(label: Int, entry: FileEntry, context: android.content.Context, locale: java.util.Locale) {
+private fun ConflictSide(label: Int, entry: FileEntry, context: Context, locale: Locale) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         FileThumbnail(entry, 40.dp, showPreview = true)
         Spacer(Modifier.width(12.dp))

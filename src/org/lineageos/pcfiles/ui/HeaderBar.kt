@@ -1,5 +1,6 @@
 package org.lineageos.pcfiles.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -385,7 +386,7 @@ private fun JobRow(vm: FilesViewModel, job: JobState) {
     }
 }
 
-private fun jobDetail(context: android.content.Context, job: JobState, locale: Locale): String? {
+private fun jobDetail(context: Context, job: JobState, locale: Locale): String? {
     val progress = job.progress ?: return null
     if (progress.bytesTotal > 0) {
         return context.getString(
