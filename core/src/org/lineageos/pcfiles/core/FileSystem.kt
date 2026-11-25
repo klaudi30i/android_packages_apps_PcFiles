@@ -140,8 +140,42 @@ object FolderSearch {
 
 object RecentFiles {
     /** The newest files, without folders and without anything inside a hidden folder (the trash, caches). */
-    fun pick(entries: List<FileEntry>, limit: Int): List<FileEntry> =
+    fun pick(entries: List<FileEntry>, limit: Int): List<FileEntry> = pickBy(entries, limit) { it.modified }
+
+    /** Files changed lately and files opened from the app, newest change or use first. */
+    fun merge(changed: List<FileEntry>, opened: List<FileEntry>, uses: RecentUses, limit: Int): List<FileEntry> {
+        val usedAt = uses.items.associate { it.path to it.usedAt }
+        val all = (opened + changed).distinctBy { it.path }
+        return pickBy(all, limit) { maxOf(it.modified, usedAt[it.path] ?: 0L) }
+    }
+
+    private fun pickBy(entries: List<FileEntry>, limit: Int, time: (FileEntry) -> Long): List<FileEntry> =
         entries.filter { !it.isDirectory && it.path.split('/').none { part -> part.startsWith(".") } }
-            .sortedByDescending { it.modified }
+            .sortedByDescending(time)
             .take(limit)
+}
+
+/** A file opened from the app and when. */
+data class RecentUse(val path: String, val usedAt: Long)
+
+/** Files opened from the app, latest first. */
+data class RecentUses(val items: List<RecentUse>) {
+    fun add(path: String, usedAt: Long) =
+        RecentUses((listOf(RecentUse(path, usedAt)) + items.filterNot { it.path == path }).take(LIMIT))
+
+    fun remove(path: String) = RecentUses(items.filterNot { it.path == path })
+
+    fun encode(): String = items.joinToString("\n") { "${it.usedAt}\t${PercentCoding.encode(it.path)}" }
+
+    companion object {
+        const val LIMIT = 100
+        val EMPTY = RecentUses(emptyList())
+
+        fun parse(text: String) = RecentUses(
+            text.lines().mapNotNull { line ->
+                val time = line.substringBefore('\t').toLongOrNull() ?: return@mapNotNull null
+                PercentCoding.decode(line.substringAfter('\t'))?.let { RecentUse(it, time) }
+            },
+        )
+    }
 }
