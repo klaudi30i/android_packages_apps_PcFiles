@@ -1,0 +1,59 @@
+package org.lineageos.pcfiles.core
+
+/**
+ * A storage volume the user can browse: the primary one is the user's own (/storage/emulated/<user>),
+ * the others are SD cards, USB drives and other partitions. [id] is the volume id (eject), [uuid] the
+ * file system uuid (document ids of other apps).
+ */
+data class StorageRoot(
+    val path: String,
+    val label: String,
+    val isPrimary: Boolean,
+    val isRemovable: Boolean,
+    val id: String? = null,
+    val uuid: String? = null,
+)
+
+object StorageRoots {
+    fun rootFor(path: String, roots: List<StorageRoot>): StorageRoot? =
+        roots.filter { Paths.isInside(path, it.path) }.maxByOrNull { it.path.length }
+
+    fun primary(roots: List<StorageRoot>): StorageRoot? = roots.firstOrNull { it.isPrimary }
+}
+
+enum class PlaceKind { RECENT, HOME, DOCUMENTS, DOWNLOADS, PICTURES, MUSIC, VIDEOS, TRASH, VOLUME, BOOKMARK }
+
+/** A sidebar entry. [label] is set for volumes and bookmarks; the other kinds have a fixed text. */
+data class Place(
+    val kind: PlaceKind,
+    val location: Location,
+    val label: String? = null,
+    val isEjectable: Boolean = false,
+    val root: StorageRoot? = null,
+)
+
+object Places {
+    /** The standard folders of the user's storage (Android's names: Download, Movies). */
+    private val STANDARD_FOLDERS = listOf(
+        PlaceKind.DOCUMENTS to "Documents",
+        PlaceKind.DOWNLOADS to "Download",
+        PlaceKind.PICTURES to "Pictures",
+        PlaceKind.MUSIC to "Music",
+        PlaceKind.VIDEOS to "Movies",
+    )
+
+    fun build(roots: List<StorageRoot>, bookmarks: Bookmarks): List<Place> {
+        val home = StorageRoots.primary(roots)
+        val homePlaces = home?.let { buildHomePlaces(it) }.orEmpty()
+        val volumes = roots.filterNot { it.isPrimary }.map { root ->
+            Place(PlaceKind.VOLUME, Location.Folder(root.path), root.label, isEjectable = root.isRemovable, root = root)
+        }
+        val marks = bookmarks.items.map { Place(PlaceKind.BOOKMARK, Location.Folder(it.path), it.label) }
+        return listOf(Place(PlaceKind.RECENT, Location.Recent)) + homePlaces +
+            Place(PlaceKind.TRASH, Location.Trash) + volumes + marks
+    }
+
+    private fun buildHomePlaces(home: StorageRoot): List<Place> =
+        listOf(Place(PlaceKind.HOME, Location.Folder(home.path), root = home)) +
+            STANDARD_FOLDERS.map { (kind, name) -> Place(kind, Location.Folder(Paths.child(home.path, name))) }
+}
