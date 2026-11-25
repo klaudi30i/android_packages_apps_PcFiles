@@ -3,17 +3,27 @@ package org.lineageos.pcfiles.core
 import java.io.File
 import java.io.IOException
 
-/** An operation Ctrl+Z can take back. */
+/** An operation Ctrl+Z can take back. [touchedPaths]: where its items are now (their folders reload). */
 sealed interface UndoStep {
-    data class Renamed(val from: String, val to: String) : UndoStep
+    val touchedPaths: List<String>
+
+    data class Renamed(val from: String, val to: String) : UndoStep {
+        override val touchedPaths get() = listOf(to)
+    }
 
     /** Each pair: where the item was, where it went. */
-    data class Moved(val pairs: List<Pair<String, String>>) : UndoStep
+    data class Moved(val pairs: List<Pair<String, String>>) : UndoStep {
+        override val touchedPaths get() = pairs.map { it.second }
+    }
 
     /** Copies, new folders, archives: undoing sends them to the trash. */
-    data class Created(val paths: List<String>) : UndoStep
+    data class Created(val paths: List<String>) : UndoStep {
+        override val touchedPaths get() = paths
+    }
 
-    data class Trashed(val items: List<TrashItem>) : UndoStep
+    data class Trashed(val items: List<TrashItem>) : UndoStep {
+        override val touchedPaths get() = items.map { it.path }
+    }
 }
 
 data class UndoHistory(val steps: List<UndoStep>) {

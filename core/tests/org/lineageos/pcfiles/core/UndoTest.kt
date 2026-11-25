@@ -18,6 +18,17 @@ class UndoHistoryTest {
     }
 }
 
+class UndoStepTest {
+    @Test
+    fun eachStepNamesWhereItsItemsAreNow() {
+        assertEquals(listOf("/b/new"), UndoStep.Renamed("/b/old", "/b/new").touchedPaths)
+        assertEquals(listOf("/d/x"), UndoStep.Moved(listOf("/s/x" to "/d/x")).touchedPaths)
+        assertEquals(listOf("/c/copy"), UndoStep.Created(listOf("/c/copy")).touchedPaths)
+        val item = TrashItem("/v/.Trash", "x", "/v/a/x", 0, false, 0, 0, null)
+        assertEquals(listOf(item.path), UndoStep.Trashed(listOf(item)).touchedPaths)
+    }
+}
+
 class UndoRunnerTest {
     private fun runner(tree: TempTree) = UndoRunner(TrashCans(listOf(tree.root.path), ZoneId.of("UTC")) { 0L })
 
