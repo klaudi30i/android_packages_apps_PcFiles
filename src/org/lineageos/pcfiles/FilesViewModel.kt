@@ -314,9 +314,9 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             pane.entries = emptyList()
             pane.raw = emptyList()
             pane.reveal = null
+            watch(pane, location)
         }
         pane.location = location
-        watch(pane, location)
         pane.searchJob?.cancel()
         pane.loadJob?.cancel()
         pane.loadJob = viewModelScope.launch {
