@@ -14,6 +14,18 @@ DocumentsUI as the "Files" of the launcher and the taskbar; DocumentsUI stays th
 GNOME Files (Nautilus) was the reference for behavior and layout. No code, icons or other assets were taken
 from it; the launcher icon is our own vector and the UI icons come from the Material icons library in the tree.
 
+## Screenshots
+
+Taken in QEMU/KVM at 1920x1080 from the live ISO.
+
+![Files on the home folder.](docs/screenshots/15-files.png)
+
+Files on the home folder, with the sidebar and the path bar.
+
+![Two tabs.](docs/screenshots/16-files-tabs.png)
+
+Two tabs: Ctrl+T opens one, the plus button too.
+
 ## What it does
 
 - **Window**: sidebar, header bar, tabs and the folder view. One main window (`singleTask`): folders other apps
