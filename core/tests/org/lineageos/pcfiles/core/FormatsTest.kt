@@ -114,6 +114,18 @@ class ExternalStorageDocsTest {
     }
 
     @Test
+    fun documentUrisOfTheExternalStorageProvider() {
+        val home = "/storage/emulated/10"
+        val authority = ExternalStorageDocs.AUTHORITY
+        assertEquals("$home/Download", ExternalStorageDocs.pathForUri(authority, listOf("document", "primary:Download"), home, volumes))
+        assertEquals(home, ExternalStorageDocs.pathForUri(authority, listOf("root", "primary"), home, volumes))
+        assertEquals("/storage/1A2B-3C4D/x", ExternalStorageDocs.pathForUri(authority, listOf("tree", "1A2B-3C4D:", "document", "1A2B-3C4D:x"), home, volumes))
+        assertEquals("/storage/1A2B-3C4D", ExternalStorageDocs.pathForUri(authority, listOf("tree", "1A2B-3C4D:"), home, volumes))
+        assertNull(ExternalStorageDocs.pathForUri("com.android.providers.downloads.documents", listOf("document", "1"), home, volumes))
+        assertNull(ExternalStorageDocs.pathForUri(authority, listOf("search"), home, volumes))
+    }
+
+    @Test
     fun fileUriPaths() {
         assertEquals("/storage/emulated/10/a b", ExternalStorageDocs.pathForFileUri("file:///storage/emulated/10/a%20b"))
         assertNull(ExternalStorageDocs.pathForFileUri("content://x/y"))

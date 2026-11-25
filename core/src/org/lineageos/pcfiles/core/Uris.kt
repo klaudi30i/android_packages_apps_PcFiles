@@ -14,7 +14,22 @@ object ShareUris {
 
 /** Folders other apps ask to show: document ids of Android's external storage provider, and file URIs. */
 object ExternalStorageDocs {
+    const val AUTHORITY = "com.android.externalstorage.documents"
     private const val FILE_SCHEME = "file://"
+
+    /** The document id a URI's path names: the document of a tree, the document itself, or a root. */
+    private val DOCUMENT_IDS: Map<String, (List<String>) -> String?> = mapOf(
+        "document" to { segments -> segments.getOrNull(1) },
+        "root" to { segments -> segments.getOrNull(1)?.let { "$it:" } },
+        "tree" to { segments -> segments.getOrNull(3) ?: segments.getOrNull(1) },
+    )
+
+    /** The folder of a content URI of Android's external storage provider; null for other providers. */
+    fun pathForUri(authority: String?, segments: List<String>, primaryPath: String, volumesByUuid: Map<String, String>): String? {
+        if (authority != AUTHORITY) return null
+        val documentId = DOCUMENT_IDS[segments.firstOrNull()]?.invoke(segments) ?: return null
+        return pathFor(documentId, primaryPath, volumesByUuid)
+    }
 
     /** "primary:Download", "home:Work" (the Documents folder) or "<volume uuid>:dir". */
     fun pathFor(documentId: String, primaryPath: String, volumesByUuid: Map<String, String>): String? {
