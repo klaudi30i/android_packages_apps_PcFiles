@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Arquivos</string>
+
+    <!-- Sidebar and path bar -->
+    <string name="place_recent">Recentes</string>
+    <string name="place_home">Pasta pessoal</string>
+    <string name="place_documents">Documentos</string>
+    <string name="place_downloads">Downloads</string>
+    <string name="place_pictures">Imagens</string>
+    <string name="place_music">Músicas</string>
+    <string name="place_videos">Vídeos</string>
+    <string name="place_trash">Lixeira</string>
+    <string name="place_device">Dispositivo</string>
+
+    <!-- Type column -->
+    <string name="kind_folder">Pasta</string>
+    <string name="kind_image">Imagem</string>
+    <string name="kind_video">Vídeo</string>
+    <string name="kind_audio">Áudio</string>
+    <string name="kind_pdf">Documento PDF</string>
+    <string name="kind_document">Documento</string>
+    <string name="kind_spreadsheet">Planilha</string>
+    <string name="kind_presentation">Apresentação</string>
+    <string name="kind_text">Texto</string>
+    <string name="kind_code">Código-fonte</string>
+    <string name="kind_archive">Arquivo compactado</string>
+    <string name="kind_apk">App Android</string>
+    <string name="kind_other">Arquivo</string>
+
+    <!-- List columns -->
+    <string name="column_name">Nome</string>
+    <string name="column_size">Tamanho</string>
+    <string name="column_type">Tipo</string>
+    <string name="column_modified">Modificado</string>
+    <string name="column_location">Local</string>
+    <string name="column_original_location">Local original</string>
+    <string name="column_trashed_on">Excluído em</string>
+    <string name="date_yesterday_at">Ontem %1$s</string>
+
+    <!-- Actions -->
+    <string name="action_back">Voltar</string>
+    <string name="action_forward">Avançar</string>
+    <string name="action_up">Pasta acima</string>
+    <string name="action_search">Pesquisar</string>
+    <string name="action_list_view">Ver em lista</string>
+    <string name="action_grid_view">Ver em grade</string>
+    <string name="action_view_options">Opções de visualização</string>
+    <string name="action_more">Menu principal</string>
+    <string name="action_sidebar">Barra lateral</string>
+    <string name="action_close_search">Fechar pesquisa</string>
+    <string name="action_new_tab">Nova aba</string>
+    <string name="action_close_tab">Fechar aba</string>
+    <string name="action_close_other_tabs">Fechar as outras abas</string>
+    <string name="action_reopen_tab">Reabrir aba fechada</string>
+    <string name="action_new_window">Nova janela</string>
+    <string name="action_new_folder">Nova pasta…</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_open_with_app">Abrir com %1$s</string>
+    <string name="action_open_with">Abrir com outro app…</string>
+    <string name="action_open_in_new_tab">Abrir em nova aba</string>
+    <string name="action_open_in_new_window">Abrir em nova janela</string>
+    <string name="action_cut">Recortar</string>
+    <string name="action_copy">Copiar</string>
+    <string name="action_paste">Colar</string>
+    <string name="action_paste_into">Colar na pasta</string>
+    <string name="action_rename">Renomear…</string>
+    <string name="action_rename_short">Renomear</string>
+    <string name="action_compress">Comprimir…</string>
+    <string name="action_extract">Extrair aqui</string>
+    <string name="action_share">Compartilhar</string>
+    <string name="action_add_bookmark">Adicionar aos favoritos</string>
+    <string name="action_remove_bookmark">Remover dos favoritos</string>
+    <string name="action_rename_bookmark">Renomear favorito…</string>
+    <string name="action_trash">Mover para a lixeira</string>
+    <string name="action_delete_forever">Excluir permanentemente…</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="action_empty_trash">Esvaziar lixeira…</string>
+    <string name="action_empty_trash_short">Esvaziar lixeira</string>
+    <string name="action_properties">Propriedades</string>
+    <string name="action_select_all">Selecionar tudo</string>
+    <string name="action_show_hidden">Mostrar arquivos ocultos</string>
+    <string name="action_reload">Recarregar</string>
+    <string name="action_sort_reversed">Ordem inversa</string>
+    <string name="action_zoom_in">Ampliar</string>
+    <string name="action_zoom_out">Reduzir</string>
+    <string name="action_zoom_reset">Tamanho normal</string>
+    <string name="action_undo">Desfazer</string>
+    <string name="action_shortcuts">Atalhos de teclado</string>
+    <string name="action_eject">Ejetar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_create">Criar</string>
+    <string name="action_skip">Pular</string>
+    <string name="action_keep_both">Manter ambos</string>
+    <string name="action_replace">Substituir</string>
+    <string name="action_merge">Mesclar</string>
+    <string name="action_go_home">Ir para a pasta pessoal</string>
+    <string name="action_allow_access">Permitir acesso</string>
+
+    <!-- Header fields -->
+    <string name="hint_location">Digite o caminho de uma pasta</string>
+    <string name="hint_search">Pesquisar</string>
+    <string name="search_subfolders">Subpastas</string>
+
+    <!-- Empty and broken listings -->
+    <string name="empty_folder">Esta pasta está vazia.</string>
+    <string name="empty_no_results">Nenhum resultado.</string>
+    <string name="empty_trash">A lixeira está vazia.</string>
+    <string name="empty_recent">Nenhum arquivo recente.</string>
+    <string name="empty_not_found">Esta pasta não existe mais.</string>
+    <string name="empty_no_access">Permita o acesso aos seus arquivos para ver esta pasta.</string>
+    <string name="empty_cannot_open">Não foi possível abrir esta pasta.</string>
+    <string name="trash_hint">Selecione itens para restaurar ou excluir.</string>
+
+    <!-- Status -->
+    <string name="status_searching">Pesquisando…</string>
+    <string name="status_selected_one">“%1$s” selecionado (%2$s)</string>
+    <plurals name="status_selected">
+        <item quantity="one">%1$d item selecionado (%2$s)</item>
+        <item quantity="other">%1$d itens selecionados (%2$s)</item>
+    </plurals>
+    <plurals name="size_bytes">
+        <item quantity="one">%1$d byte</item>
+        <item quantity="other">%1$d bytes</item>
+    </plurals>
+    <plurals name="size_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+
+    <!-- Names -->
+    <string name="dialog_new_folder">Nova pasta</string>
+    <string name="new_folder_name">Nova pasta</string>
+    <string name="dialog_rename_file">Renomear arquivo</string>
+    <string name="dialog_rename_folder">Renomear pasta</string>
+    <string name="dialog_compress">Comprimir</string>
+    <string name="archive_name">Compactado</string>
+    <string name="dialog_rename_bookmark">Renomear favorito</string>
+    <!-- Added to the name of a copy made in the same folder: "foto (cópia).jpg" -->
+    <string name="copy_word">cópia</string>
+    <string name="name_has_slash">O nome não pode ter “/”.</string>
+    <string name="name_dot">“.” e “..” não são nomes válidos.</string>
+    <string name="name_too_long">Este nome é longo demais.</string>
+    <string name="name_exists">Este nome já está em uso.</string>
+    <string name="name_hidden">Nomes que começam com ponto ficam ocultos.</string>
+
+    <!-- Delete -->
+    <string name="dialog_delete_one">Excluir “%1$s” permanentemente?</string>
+    <plurals name="dialog_delete_many">
+        <item quantity="one">Excluir %1$d item permanentemente?</item>
+        <item quantity="other">Excluir %1$d itens permanentemente?</item>
+    </plurals>
+    <string name="dialog_delete_text">Não é possível desfazer.</string>
+    <string name="dialog_empty_trash">Esvaziar a lixeira?</string>
+    <plurals name="dialog_trash_failed">
+        <item quantity="one">%1$d item não pode ir para a lixeira</item>
+        <item quantity="other">%1$d itens não podem ir para a lixeira</item>
+    </plurals>
+    <string name="dialog_trash_failed_text">Excluir permanentemente?</string>
+
+    <!-- Properties -->
+    <string name="property_type">Tipo</string>
+    <string name="property_size">Tamanho</string>
+    <string name="property_location">Local</string>
+    <string name="property_trashed_on">Excluído em</string>
+    <string name="property_modified">Modificado</string>
+    <string name="property_accessed">Acessado</string>
+    <string name="property_free_space">Espaço livre</string>
+    <string name="property_free_of">%1$s de %2$s</string>
+    <string name="property_size_bytes">%1$s (%2$d bytes)</string>
+    <string name="property_size_items">%1$s, %2$s</string>
+    <string name="property_counting">Contando…</string>
+
+    <!-- Open with -->
+    <string name="dialog_open_with">Abrir “%1$s” com</string>
+    <string name="dialog_open_with_none">Nenhum app abre este arquivo.</string>
+
+    <!-- Conflicts -->
+    <string name="conflict_replace_title">Substituir “%1$s”?</string>
+    <string name="conflict_merge_title">Mesclar a pasta “%1$s”?</string>
+    <string name="conflict_replace_text">Já existe um arquivo com este nome em “%1$s”.</string>
+    <string name="conflict_merge_text">Já existe uma pasta com este nome em “%1$s”.</string>
+    <string name="conflict_original">Original</string>
+    <string name="conflict_new">Substituir por</string>
+    <string name="conflict_apply_to_all">Aplicar a todos os conflitos</string>
+
+    <!-- Keyboard shortcuts -->
+    <string name="shortcut_next_tab">Próxima aba</string>
+    <string name="shortcut_tab_number">Ir para a aba</string>
+    <string name="shortcut_location">Digitar um local</string>
+    <string name="shortcut_views">Lista ou grade</string>
+    <string name="shortcut_zoom">Zoom</string>
+
+    <!-- Messages -->
+    <string name="message_location_not_found">“%1$s” não encontrado.</string>
+    <string name="message_into_itself">Uma pasta não pode ir para dentro dela mesma.</string>
+    <string name="message_rename_failed">Não foi possível renomear “%1$s”.</string>
+    <string name="message_new_folder_failed">Não foi possível criar a pasta.</string>
+    <string name="message_nothing_to_undo">Nada para desfazer.</string>
+    <string name="message_undo_failed">Não foi possível desfazer tudo.</string>
+    <string name="message_restore_to_open">Restaure o item para abri-lo.</string>
+    <string name="message_ejected">“%1$s” pode ser removido.</string>
+    <string name="message_eject_failed">Não foi possível ejetar “%1$s”.</string>
+    <plurals name="message_job_errors">
+        <item quantity="one">%1$d item falhou.</item>
+        <item quantity="other">%1$d itens falharam.</item>
+    </plurals>
+
+    <!-- Operations -->
+    <string name="notification_channel">Operações com arquivos</string>
+    <plurals name="jobs_running">
+        <item quantity="one">%1$d operação em andamento</item>
+        <item quantity="other">%1$d operações em andamento</item>
+    </plurals>
+    <string name="job_bytes">%1$s de %2$s</string>
+    <string name="job_items">%1$d de %2$d</string>
+    <plurals name="job_copy">
+        <item quantity="one">Copiando %1$d item para “%2$s”</item>
+        <item quantity="other">Copiando %1$d itens para “%2$s”</item>
+    </plurals>
+    <plurals name="job_move">
+        <item quantity="one">Movendo %1$d item para “%2$s”</item>
+        <item quantity="other">Movendo %1$d itens para “%2$s”</item>
+    </plurals>
+    <plurals name="job_trash">
+        <item quantity="one">Movendo %1$d item para a lixeira</item>
+        <item quantity="other">Movendo %1$d itens para a lixeira</item>
+    </plurals>
+    <plurals name="job_delete">
+        <item quantity="one">Excluindo %1$d item</item>
+        <item quantity="other">Excluindo %1$d itens</item>
+    </plurals>
+    <plurals name="job_restore">
+        <item quantity="one">Restaurando %1$d item</item>
+        <item quantity="other">Restaurando %1$d itens</item>
+    </plurals>
+    <plurals name="job_empty_trash">
+        <item quantity="one">Esvaziando a lixeira</item>
+        <item quantity="other">Esvaziando a lixeira</item>
+    </plurals>
+    <plurals name="job_compress">
+        <item quantity="one">Comprimindo %1$d item em “%2$s”</item>
+        <item quantity="other">Comprimindo %1$d itens em “%2$s”</item>
+    </plurals>
+    <plurals name="job_extract">
+        <item quantity="one">Extraindo “%2$s”</item>
+        <item quantity="other">Extraindo “%2$s”</item>
+    </plurals>
+    <plurals name="job_import">
+        <item quantity="one">Copiando %1$d item para “%2$s”</item>
+        <item quantity="other">Copiando %1$d itens para “%2$s”</item>
+    </plurals>
+
+    <!-- All files access -->
+    <string name="access_title">Permita o acesso aos seus arquivos</string>
+    <string name="access_text">O app Arquivos precisa de acesso a todos os arquivos para mostrar suas pastas.</string>
+</resources>

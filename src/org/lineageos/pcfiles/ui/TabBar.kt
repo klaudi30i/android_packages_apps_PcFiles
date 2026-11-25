@@ -1,0 +1,136 @@
+package org.lineageos.pcfiles.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
+import org.lineageos.pcfiles.FilesViewModel
+import org.lineageos.pcfiles.MenuTarget
+import org.lineageos.pcfiles.R
+import org.lineageos.pcfiles.core.FilesCommand
+import org.lineageos.pcfiles.core.FolderTab
+import org.lineageos.pcfiles.core.Location
+import org.lineageos.pcfiles.core.folderPath
+
+private val TAB_SHAPE = RoundedCornerShape(10.dp)
+
+private val TAB_ICONS: Map<Location, ImageVector> = mapOf(Location.Recent to Icons.Filled.History, Location.Trash to Icons.Filled.Delete)
+
+/** The tabs, shown from two tabs on (as in GNOME Files). */
+@Composable
+fun TabBar(vm: FilesViewModel) {
+    val tabs = vm.tabs.tabs
+    if (tabs.size < 2) return
+    Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        tabs.forEachIndexed { index, tab ->
+            TabChip(vm, tab, index, tab.id == vm.tabs.selectedId, Modifier.weight(1f))
+            Spacer(Modifier.width(4.dp))
+        }
+        IconButton(onClick = { vm.run(FilesCommand.NEW_TAB) }, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_new_tab))
+        }
+    }
+}
+
+@Composable
+private fun TabChip(vm: FilesViewModel, tab: FolderTab, index: Int, isSelected: Boolean, modifier: Modifier) {
+    val roots by vm.services.roots.collectAsState()
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    var isDropHover by remember { mutableStateOf(false) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableIntStateOf(1) }
+    val colors = MaterialTheme.colorScheme
+    val background = listOf(isSelected to colors.surfaceContainerHighest, isDropHover to colors.primaryContainer, isHovered to colors.surfaceContainerHigh)
+        .firstOrNull { it.first }?.second ?: Color.Transparent
+    val title = locationTitle(tab.location, roots)
+    val drag = rememberDraggableState { delta -> offset += delta }
+    val folder = tab.location.folderPath
+    Row(
+        modifier.height(34.dp)
+            .zIndex(if (offset != 0f) 1f else 0f)
+            .graphicsLayer { translationX = offset }
+            .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            .clip(TAB_SHAPE).background(background)
+            .hoverable(interaction)
+            .clickable { vm.selectTab(tab.id) }
+            .otherButtons(
+                onSecondary = { position -> vm.openMenu(MenuTarget.Tab(tab.id), position) },
+                onMiddle = { vm.closeTab(tab.id) },
+            )
+            .draggable(
+                drag,
+                Orientation.Horizontal,
+                onDragStarted = { vm.selectTab(tab.id) },
+                onDragStopped = {
+                    val steps = (offset / width).roundToInt()
+                    offset = 0f
+                    if (steps != 0) vm.moveTab(tab.id, index + steps)
+                },
+            )
+            .fileDropTarget(enabled = folder != null, onHover = { isDropHover = it }, onLongHover = { vm.selectTab(tab.id) }) { uris ->
+                folder?.let { vm.drop(uris, it) }
+            }
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(TAB_ICONS[tab.location] ?: Icons.Filled.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box(Modifier.alpha(if (isHovered || isSelected) 1f else 0f)) {
+            IconButton(onClick = { vm.closeTab(tab.id) }, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close_tab), modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A folder with its tab, and a second sheet behind it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/icon_foreground"
+        android:fillAlpha="0.55"
+        android:pathData="M36,34h14l5,5h17a4,4 0,0 1,4 4v2H32v-7a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="@color/icon_foreground"
+        android:pathData="M34,46h40a4,4 0,0 1,4 4v20a4,4 0,0 1,-4 4H34a4,4 0,0 1,-4 -4V50a4,4 0,0 1,4 -4z" />
+</vector>

@@ -1,6 +1,7 @@
 package org.lineageos.pcfiles.core
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -31,18 +32,27 @@ data class DateLabel(val kind: Kind, val text: String) {
 }
 
 object DateLabels {
+    private class DateRule(
+        val kind: DateLabel.Kind,
+        val applies: (date: LocalDate, today: LocalDate) -> Boolean,
+        val formatter: (Locale) -> DateTimeFormatter,
+    )
+
+    private val TIME: (Locale) -> DateTimeFormatter = { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(it) }
+
+    /** The first rule that applies names the date. */
+    private val RULES = listOf(
+        DateRule(DateLabel.Kind.TODAY, { date, today -> date.isEqual(today) }, TIME),
+        DateRule(DateLabel.Kind.YESTERDAY, { date, today -> date.isEqual(today.minusDays(1)) }, TIME),
+        DateRule(DateLabel.Kind.THIS_YEAR, { date, today -> date.year == today.year }, { DateTimeFormatter.ofPattern("d MMM", it) }),
+        DateRule(DateLabel.Kind.OLDER, { _, _ -> true }, { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(it) }),
+    )
+
     fun build(millis: Long, now: Long, zone: ZoneId, locale: Locale): DateLabel {
         val date = Instant.ofEpochMilli(millis).atZone(zone)
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
-        return when {
-            date.toLocalDate() == today -> DateLabel(DateLabel.Kind.TODAY, date.format(time))
-            date.toLocalDate() == today.minusDays(1) -> DateLabel(DateLabel.Kind.YESTERDAY, date.format(time))
-            date.year == today.year ->
-                DateLabel(DateLabel.Kind.THIS_YEAR, date.format(DateTimeFormatter.ofPattern("d MMM", locale)))
-            else ->
-                DateLabel(DateLabel.Kind.OLDER, date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)))
-        }
+        val rule = RULES.first { it.applies(date.toLocalDate(), today) }
+        return DateLabel(rule.kind, date.format(rule.formatter(locale)))
     }
 
     /** Date and time, for the properties window. */

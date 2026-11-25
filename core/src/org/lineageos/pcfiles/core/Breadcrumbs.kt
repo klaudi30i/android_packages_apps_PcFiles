@@ -25,11 +25,9 @@ object Breadcrumbs {
         }
     }
 
-    private fun kindOf(root: StorageRoot?): CrumbKind = when {
-        root == null -> CrumbKind.FILE_SYSTEM
-        root.isPrimary -> CrumbKind.HOME
-        else -> CrumbKind.VOLUME
-    }
+    private val ROOT_KINDS = mapOf(true to CrumbKind.HOME, false to CrumbKind.VOLUME)
+
+    private fun kindOf(root: StorageRoot?): CrumbKind = root?.let { ROOT_KINDS.getValue(it.isPrimary) } ?: CrumbKind.FILE_SYSTEM
 
     /** The trail stays while the new folder is on it; elsewhere the trail starts again. */
     fun nextTrail(trail: String?, path: String): String =

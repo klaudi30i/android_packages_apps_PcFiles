@@ -55,6 +55,7 @@ android_app {
     required: [
         "privapp-permissions-pcfiles.xml",
         "pcfiles-sysconfig.xml",
+        "default-permissions-pcfiles.xml",
     ],
 }
 
@@ -70,5 +71,13 @@ prebuilt_etc {
     name: "pcfiles-sysconfig.xml",
     src: "etc/pcfiles-sysconfig.xml",
     sub_dir: "sysconfig",
+    system_ext_specific: true,
+}
+
+// Notifications of running file operations are allowed from the first start.
+prebuilt_etc {
+    name: "default-permissions-pcfiles.xml",
+    src: "etc/default-permissions-pcfiles.xml",
+    sub_dir: "default-permissions",
     system_ext_specific: true,
 }

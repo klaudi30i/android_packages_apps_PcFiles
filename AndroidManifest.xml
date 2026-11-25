@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files: the file manager of LineageOS for PCs. One main window (folders other apps send arrive as
+     tabs), more windows with Ctrl+N. DocumentsUI stays the system file picker. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.lineageos.pcfiles">
+
+    <!-- Browse and change every folder of the user's volumes with java.io. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Platform signed: switches its own all files access on (AppOpsManager.setMode). -->
+    <uses-permission android:name="android.permission.MANAGE_APP_OPS_MODES" />
+    <!-- Eject removable volumes. -->
+    <uses-permission android:name="android.permission.MOUNT_UNMOUNT_FILESYSTEMS" />
+    <!-- Long copies keep running with a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opening an APK starts the package installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- "Open with" lists every app that opens a type; Share lists the share targets. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="*/*" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".FilesApplication"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:allowBackup="false"
+        android:theme="@style/Theme.PcFiles">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
+            <layout
+                android:defaultWidth="1100dp"
+                android:defaultHeight="720dp"
+                android:minWidth="480dp"
+                android:minHeight="360dp" />
+            <!-- The launcher's and the taskbar's Files (category APP_FILES). -->
+            <intent-filter android:priority="10">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_FILES" />
+            </intent-filter>
+            <!-- Folders other apps ask to show: Settings' storage page, the external storage provider's
+                 roots and folders, file:// folders. Other document providers go on to DocumentsUI. -->
+            <intent-filter android:priority="10">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.document/root" />
+            </intent-filter>
+            <intent-filter android:priority="10">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.document/directory" />
+            </intent-filter>
+            <intent-filter android:priority="10">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="file" />
+                <data android:mimeType="inode/directory" />
+                <data android:mimeType="resource/folder" />
+            </intent-filter>
+            <intent-filter android:priority="10">
+                <action android:name="android.intent.action.VIEW_DOWNLOADS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".NewWindowActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:launchMode="standard"
+            android:documentLaunchMode="always"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
+            <layout
+                android:defaultWidth="1100dp"
+                android:defaultHeight="720dp"
+                android:minWidth="480dp"
+                android:minHeight="360dp" />
+        </activity>
+
+        <service
+            android:name=".JobService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <provider
+            android:name=".FileShareProvider"
+            android:authorities="org.lineageos.pcfiles.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

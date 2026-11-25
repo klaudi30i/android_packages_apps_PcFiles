@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Privileged permissions of PcFiles (system_ext priv-app). -->
+<permissions>
+    <privapp-permissions package="org.lineageos.pcfiles">
+        <!-- Eject: StorageManager.unmount of a removable volume. -->
+        <permission name="android.permission.MOUNT_UNMOUNT_FILESYSTEMS" />
+    </privapp-permissions>
+</permissions>

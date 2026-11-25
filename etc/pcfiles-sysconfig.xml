@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files (PcFiles) is the file manager in the launcher and the taskbar. DocumentsUI keeps every other
+     role (the system file picker, its own VIEW handlers); only its launcher entry is switched off. -->
+<config>
+    <component-override package="com.android.documentsui">
+        <component class=".LauncherActivity" enabled="false" />
+    </component-override>
+</config>

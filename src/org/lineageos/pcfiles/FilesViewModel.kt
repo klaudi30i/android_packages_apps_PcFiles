@@ -1,0 +1,785 @@
+package org.lineageos.pcfiles
+
+import android.app.Activity
+import android.app.Application
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.lineageos.pcfiles.core.CancelToken
+import org.lineageos.pcfiles.core.ClipMode
+import org.lineageos.pcfiles.core.Columns
+import org.lineageos.pcfiles.core.ConflictNames
+import org.lineageos.pcfiles.core.DirectoryLister
+import org.lineageos.pcfiles.core.DropPolicy
+import org.lineageos.pcfiles.core.FileClipboard
+import org.lineageos.pcfiles.core.FileEntry
+import org.lineageos.pcfiles.core.FileSorter
+import org.lineageos.pcfiles.core.FileTypes
+import org.lineageos.pcfiles.core.FilesCommand
+import org.lineageos.pcfiles.core.FolderSearch
+import org.lineageos.pcfiles.core.FolderTab
+import org.lineageos.pcfiles.core.FolderTabs
+import org.lineageos.pcfiles.core.GridNavigation
+import org.lineageos.pcfiles.core.Location
+import org.lineageos.pcfiles.core.LocationInput
+import org.lineageos.pcfiles.core.NameProblem
+import org.lineageos.pcfiles.core.NameRules
+import org.lineageos.pcfiles.core.NavKey
+import org.lineageos.pcfiles.core.Navigation
+import org.lineageos.pcfiles.core.Paths
+import org.lineageos.pcfiles.core.Place
+import org.lineageos.pcfiles.core.SearchText
+import org.lineageos.pcfiles.core.Selection
+import org.lineageos.pcfiles.core.SortField
+import org.lineageos.pcfiles.core.StorageRoot
+import org.lineageos.pcfiles.core.StorageRoots
+import org.lineageos.pcfiles.core.TabSession
+import org.lineageos.pcfiles.core.TransferCheck
+import org.lineageos.pcfiles.core.TransferKind
+import org.lineageos.pcfiles.core.TransferRequest
+import org.lineageos.pcfiles.core.TransferRules
+import org.lineageos.pcfiles.core.UndoRunner
+import org.lineageos.pcfiles.core.UndoStep
+import org.lineageos.pcfiles.core.ViewMode
+import org.lineageos.pcfiles.core.ZipArchives
+import org.lineageos.pcfiles.core.folderPath
+
+/** One window: its tabs, what each tab shows, dialogs and menus. Shared state lives in [FilesServices]. */
+class FilesViewModel(app: Application) : AndroidViewModel(app) {
+    val services = app.services
+    private val operations = FileOperations(services)
+    val windowId = WINDOW_IDS.incrementAndGet()
+    private var nextTabId = 1L
+
+    var tabs by mutableStateOf(FolderTabs(emptyList(), -1))
+        private set
+    private val panes = mutableStateMapOf<Long, PaneState>()
+    var dialog by mutableStateOf<FilesDialog?>(null)
+    var menu by mutableStateOf<ContextMenuRequest?>(null)
+    var isEditingLocation by mutableStateOf(false)
+    var isTyping by mutableStateOf(false)
+    var hasAccess by mutableStateOf(services.storage.hasAllFilesAccess)
+        private set
+    var isMainWindow = true
+
+    /** Set by the list or grid on screen: columns per row and rows per page, for the arrow keys. */
+    var gridColumns = 1
+    var pageRows = 10
+
+    /** Widths (dp) of the list columns the user dragged; the others keep their default. */
+    val columnWidths = mutableStateMapOf<SortField, Int>()
+
+    val messages = Channel<UiMessage>(Channel.BUFFERED)
+    val focusRequests = Channel<FocusTarget>(Channel.CONFLATED)
+
+    /** Things only the activity can do (start other apps, open windows, close itself). */
+    val activityActions = Channel<(Activity) -> Unit>(Channel.BUFFERED)
+
+    private val view get() = services.settings.view.value
+    val roots: List<StorageRoot> get() = services.roots.value
+    private val home: String get() = StorageRoots.primary(roots)?.path ?: "/"
+
+    val currentTab: FolderTab? get() = tabs.selectedOrNull
+    val currentPane: PaneState? get() = currentTab?.let { paneFor(it.id) }
+    val currentFolder: String? get() = currentTab?.location?.folderPath
+
+    private val loaders: Map<Class<out Location>, (Location) -> List<FileEntry>> = mapOf(
+        Location.Folder::class.java to { location ->
+            DirectoryLister.list(File((location as Location.Folder).path), view.showHidden)
+        },
+        Location.Recent::class.java to { _ -> services.recent.read(services.settings.uses.value) },
+        Location.Trash::class.java to { _ -> services.trashCans().listAll().map { it.toEntry() } },
+    )
+
+    private val commands: Map<FilesCommand, () -> Unit> = mapOf<FilesCommand, () -> Unit>(
+        FilesCommand.NEW_TAB to { openTab(currentTab?.location ?: Location.Folder(home)) },
+        FilesCommand.CLOSE_TAB to { currentTab?.let { closeTab(it.id) } },
+        FilesCommand.REOPEN_TAB to ::reopenTab,
+        FilesCommand.NEXT_TAB to { selectTabs(tabs.selectNext()) },
+        FilesCommand.PREVIOUS_TAB to { selectTabs(tabs.selectPrevious()) },
+        FilesCommand.NEW_WINDOW to { newWindow(currentFolder) },
+        FilesCommand.BACK to ::goBack,
+        FilesCommand.FORWARD to ::goForward,
+        FilesCommand.UP to ::goUp,
+        FilesCommand.HOME to { navigate(Location.Folder(home)) },
+        FilesCommand.LOCATION to ::startLocationEdit,
+        FilesCommand.SEARCH to ::toggleSearch,
+        FilesCommand.RELOAD to { currentTab?.let { load(it.id) } },
+        FilesCommand.COPY to { copySelection(ClipMode.COPY) },
+        FilesCommand.CUT to { copySelection(ClipMode.CUT) },
+        FilesCommand.PASTE to { paste(currentFolder) },
+        FilesCommand.SELECT_ALL to ::selectAll,
+        FilesCommand.RENAME to ::requestRename,
+        FilesCommand.NEW_FOLDER to ::requestNewFolder,
+        FilesCommand.TRASH to ::trashSelection,
+        FilesCommand.DELETE_FOREVER to ::requestDeleteSelection,
+        FilesCommand.PROPERTIES to ::showProperties,
+        FilesCommand.OPEN to { openEntries(currentPane?.selectedEntries.orEmpty()) },
+        FilesCommand.OPEN_IN_NEW_TAB to { openEntries(currentPane?.selectedEntries.orEmpty(), inNewTabs = true) },
+        FilesCommand.UNDO to ::undo,
+        FilesCommand.BOOKMARK to { (selectedFolder() ?: currentFolder)?.let(::toggleBookmark) },
+        FilesCommand.SHOW_HIDDEN to { services.settings.updateView { it.copy(showHidden = !it.showHidden) } },
+        FilesCommand.ZOOM_IN to { services.settings.updateView { it.withZoom(it.zoom.zoomIn()) } },
+        FilesCommand.ZOOM_OUT to { services.settings.updateView { it.withZoom(it.zoom.zoomOut()) } },
+        FilesCommand.ZOOM_RESET to { services.settings.updateView { it.withZoom(it.zoom.reset()) } },
+        FilesCommand.LIST_VIEW to { setViewMode(ViewMode.LIST) },
+        FilesCommand.GRID_VIEW to { setViewMode(ViewMode.GRID) },
+        FilesCommand.TOGGLE_SIDEBAR to { services.settings.updateView { it.copy(sidebarVisible = !it.sidebarVisible) } },
+        FilesCommand.ESCAPE to ::escape,
+    ) + FilesCommand.entries.filter { it.tabPosition != null }.associateWith<FilesCommand, () -> Unit> { command ->
+        { selectTabs(tabs.selectPosition(command.tabPosition!!)) }
+    }
+
+    init {
+        viewModelScope.launch { services.changes.collect(::reloadShowing) }
+        viewModelScope.launch { services.jobs.finished.collect(::onJobFinished) }
+        viewModelScope.launch {
+            services.settings.view.map { it.showHidden }.distinctUntilChanged().drop(1).collect { reloadAll() }
+        }
+        viewModelScope.launch {
+            services.settings.view.map { it.sort to it.searchSubfolders }.distinctUntilChanged().drop(1).collect {
+                panes.values.forEach(::applyListing)
+            }
+        }
+        viewModelScope.launch { services.roots.drop(1).collect { reloadAll() } }
+    }
+
+    fun run(command: FilesCommand) {
+        commands[command]?.invoke()
+    }
+
+    // Window and tabs.
+
+    /** The first tabs: [locations] from the intent, else the last session (main window), else Home. */
+    fun start(locations: List<Location>, restoreSession: Boolean) {
+        if (tabs.tabs.isNotEmpty()) {
+            locations.forEach { openTab(it) }
+            return
+        }
+        hasAccess = services.storage.requestAllFilesAccess()
+        val session = services.settings.session.takeIf { restoreSession && locations.isEmpty() }
+            ?.let { TabSession.decode(it, nextTabId) }
+        val first = session ?: FolderTabs.of(FolderTab.at(nextTabId, locations.firstOrNull() ?: Location.Folder(home)))
+        nextTabId = first.tabs.maxOf { it.id } + 1
+        tabs = first
+        first.tabs.forEach { load(it.id) }
+        locations.drop(1).forEach { openTab(it) }
+    }
+
+    fun checkAccess() {
+        val had = hasAccess
+        hasAccess = services.storage.hasAllFilesAccess
+        if (hasAccess && !had) reloadAll()
+    }
+
+    fun openAccessSettings() = activityActions.trySend { it.startActivity(services.storage.allFilesAccessSettings()) }
+
+    fun paneFor(tabId: Long): PaneState = panes.getOrPut(tabId) { PaneState(tabId) }
+
+    fun selectTab(id: Long) = selectTabs(tabs.select(id))
+
+    private fun selectTabs(next: FolderTabs) {
+        tabs = next
+        isEditingLocation = false
+        saveSession()
+    }
+
+    fun openTab(location: Location, select: Boolean = true) {
+        val previous = tabs.selectedId
+        val opened = tabs.open(FolderTab.at(nextTabId++, location))
+        tabs = if (select || previous < 0) opened else opened.select(previous)
+        load(opened.selectedId)
+        saveSession()
+    }
+
+    fun closeTab(id: Long) {
+        panes.remove(id)?.let(::disposePane)
+        tabs = tabs.close(id)
+        saveSession()
+        if (tabs.tabs.isEmpty()) activityActions.trySend { it.finish() }
+    }
+
+    fun closeOtherTabs(id: Long) = tabs.tabs.filter { it.id != id }.forEach { closeTab(it.id) }
+
+    private fun reopenTab() {
+        val reopened = tabs.reopenClosed(nextTabId++) ?: return
+        tabs = reopened
+        load(reopened.selectedId)
+        saveSession()
+    }
+
+    fun moveTab(id: Long, toIndex: Int) {
+        tabs = tabs.move(id, toIndex)
+        saveSession()
+    }
+
+    fun newWindow(path: String?) = activityActions.trySend { activity -> MainActivity.openWindow(activity, path) }
+
+    private fun saveSession() {
+        if (isMainWindow && tabs.tabs.isNotEmpty()) services.settings.session = TabSession.encode(tabs)
+    }
+
+    // Navigation.
+
+    fun navigate(location: Location) {
+        val tab = currentTab ?: return
+        paneFor(tab.id).search = null
+        isEditingLocation = false
+        tabs = tabs.navigate(tab.id, location)
+        load(tab.id)
+        saveSession()
+        focusRequests.trySend(FocusTarget.CONTENT)
+    }
+
+    fun openPlace(place: Place, newTab: Boolean = false) {
+        if (newTab) openTab(place.location) else navigate(place.location)
+    }
+
+    private fun goBack() = step { tabs.back(it) }
+
+    private fun goForward() = step { tabs.forward(it) }
+
+    private fun step(move: (Long) -> FolderTabs) {
+        val tab = currentTab ?: return
+        val next = move(tab.id)
+        if (next == tabs) return
+        paneFor(tab.id).search = null
+        tabs = next
+        load(tab.id)
+        saveSession()
+    }
+
+    private fun goUp() {
+        val tab = currentTab ?: return
+        val parent = Navigation.parentOf(tab.location, roots) ?: return
+        val from = tab.location.folderPath
+        navigate(parent)
+        from?.let { paneFor(tab.id).pendingSelect = listOf(it) }
+    }
+
+    fun canGoUp(): Boolean = currentTab?.let { Navigation.parentOf(it.location, roots) } != null
+
+    fun startLocationEdit() {
+        isEditingLocation = true
+        focusRequests.trySend(FocusTarget.LOCATION)
+    }
+
+    fun stopLocationEdit() {
+        isEditingLocation = false
+        isTyping = false
+        focusRequests.trySend(FocusTarget.CONTENT)
+    }
+
+    /** A folder goes there; a file opens its folder with the file selected. */
+    fun submitLocation(text: String) {
+        val path = LocationInput.parse(text, currentFolder ?: home, home) ?: return stopLocationEdit()
+        val file = File(path)
+        if (file.isDirectory) return navigate(Location.Folder(path))
+        if (file.exists()) {
+            navigate(Location.Folder(file.parent ?: "/"))
+            currentPane?.pendingSelect = listOf(path)
+            return
+        }
+        message(R.string.message_location_not_found, path)
+    }
+
+    fun locationText(): String = currentFolder?.let { LocationInput.display(it, home) }.orEmpty()
+
+    // Loading and watching.
+
+    private fun load(tabId: Long) {
+        val tab = tabs.tabs.firstOrNull { it.id == tabId } ?: return
+        val pane = paneFor(tabId)
+        val location = tab.location
+        if (pane.location != location) {
+            pane.selection = Selection.NONE
+            pane.entries = emptyList()
+            pane.raw = emptyList()
+            pane.reveal = null
+        }
+        pane.location = location
+        watch(pane, location)
+        pane.searchJob?.cancel()
+        pane.loadJob?.cancel()
+        pane.loadJob = viewModelScope.launch {
+            pane.isLoading = true
+            val (entries, error) = withContext(Dispatchers.IO) { readListing(location) }
+            pane.isLoading = false
+            pane.error = error
+            pane.raw = entries
+            applyListing(pane)
+        }
+    }
+
+    private fun readListing(location: Location): Pair<List<FileEntry>, PaneError?> = try {
+        loaders.getValue(location.javaClass)(location) to null
+    } catch (_: FileNotFoundException) {
+        emptyList<FileEntry>() to PaneError.NOT_FOUND
+    } catch (_: IOException) {
+        emptyList<FileEntry>() to PaneError.NO_ACCESS
+    } catch (_: SecurityException) {
+        emptyList<FileEntry>() to PaneError.NO_ACCESS
+    }
+
+    private fun watch(pane: PaneState, location: Location) {
+        pane.watcher?.stopWatching()
+        pane.watcher = location.folderPath?.let { path ->
+            FolderWatcher(path) { viewModelScope.launch { scheduleReload(pane) } }.also { it.startWatching() }
+        }
+    }
+
+    /** Changes come in bursts (a copy writes many files): reload once they settle. */
+    private fun scheduleReload(pane: PaneState) {
+        if (pane.isSearchActive) return
+        pane.reloadJob?.cancel()
+        pane.reloadJob = viewModelScope.launch {
+            delay(RELOAD_DELAY_MILLIS)
+            load(pane.tabId)
+        }
+    }
+
+    private fun reloadShowing(folders: Set<String>) {
+        tabs.tabs.forEach { tab ->
+            val path = tab.location.folderPath
+            if (path == null || path in folders) scheduleReload(paneFor(tab.id))
+        }
+    }
+
+    private fun reloadAll() = tabs.tabs.forEach { load(it.id) }
+
+    private fun disposePane(pane: PaneState) {
+        pane.watcher?.stopWatching()
+        pane.loadJob?.cancel()
+        pane.searchJob?.cancel()
+        pane.reloadJob?.cancel()
+    }
+
+    override fun onCleared() {
+        panes.values.forEach(::disposePane)
+        super.onCleared()
+    }
+
+    // What a tab shows: its listing, or the search results, sorted.
+
+    private fun applyListing(pane: PaneState) {
+        val query = pane.search
+        val path = pane.location?.folderPath
+        if (query.isNullOrBlank()) return show(pane, pane.raw)
+        if (path != null) return searchFolder(pane, path, query)
+        show(pane, pane.raw.filter { SearchText.matches(it.name, query) })
+    }
+
+    private fun show(pane: PaneState, entries: List<FileEntry>) {
+        pane.entries = FileSorter.sort(entries, Columns.fit(view.sort, pane.kind))
+        val wanted = pane.pendingSelect.filter { path -> entries.any { it.path == path } }
+        if (wanted.isEmpty()) {
+            pane.selection = pane.selection.retain(pane.paths)
+            return
+        }
+        pane.pendingSelect = emptyList()
+        pane.selection = Selection.NONE.selectOnly(wanted)
+        pane.reveal = wanted.first()
+    }
+
+    private fun searchFolder(pane: PaneState, path: String, query: String) {
+        pane.searchJob?.cancel()
+        pane.searchJob = viewModelScope.launch {
+            delay(SEARCH_DELAY_MILLIS)
+            pane.isSearching = true
+            show(pane, emptyList())
+            val cancel = CancelToken()
+            val found = mutableListOf<FileEntry>()
+            try {
+                withContext(Dispatchers.IO) {
+                    var flushedAt = System.currentTimeMillis()
+                    val results = FolderSearch.search(File(path), query, view.searchSubfolders, view.showHidden, cancel)
+                    for (entry in results) {
+                        ensureActive()
+                        found += entry
+                        if (found.size >= MAX_RESULTS) break
+                        if (System.currentTimeMillis() - flushedAt < FLUSH_MILLIS) continue
+                        flushedAt = System.currentTimeMillis()
+                        val snapshot = found.toList()
+                        withContext(Dispatchers.Main) { show(pane, snapshot) }
+                    }
+                }
+                show(pane, found)
+            } finally {
+                cancel.cancel()
+                pane.isSearching = false
+            }
+        }
+    }
+
+    fun toggleSearch() {
+        val pane = currentPane ?: return
+        if (pane.search == null) return startSearch("")
+        closeSearch()
+    }
+
+    fun startSearch(text: String) {
+        val pane = currentPane ?: return
+        isEditingLocation = false
+        pane.search = text
+        if (text.isNotBlank()) applyListing(pane)
+        focusRequests.trySend(FocusTarget.SEARCH)
+    }
+
+    fun setSearchQuery(text: String) {
+        val pane = currentPane ?: return
+        pane.search = text
+        applyListing(pane)
+    }
+
+    fun closeSearch() {
+        val pane = currentPane ?: return
+        pane.searchJob?.cancel()
+        pane.search = null
+        pane.isSearching = false
+        isTyping = false
+        applyListing(pane)
+        focusRequests.trySend(FocusTarget.CONTENT)
+    }
+
+    /** Escape closes the innermost thing: the menu, the location field, the search, then the selection. */
+    private val escapeRules: List<Pair<() -> Boolean, () -> Unit>> = listOf(
+        { menu != null } to { menu = null },
+        { isEditingLocation } to ::stopLocationEdit,
+        { currentPane?.search != null } to ::closeSearch,
+        { true } to ::clearSelection,
+    )
+
+    private fun escape() = escapeRules.first { (applies, _) -> applies() }.second()
+
+    // Selection.
+
+    fun click(path: String, ctrl: Boolean, shift: Boolean) {
+        val pane = currentPane ?: return
+        pane.selection = pane.selection.click(pane.paths, path, ctrl, shift)
+    }
+
+    fun setSelection(selection: Selection) {
+        currentPane?.selection = selection
+    }
+
+    fun clearSelection() {
+        currentPane?.selection = Selection.NONE
+    }
+
+    private fun selectAll() {
+        val pane = currentPane ?: return
+        pane.selection = pane.selection.selectAll(pane.paths)
+    }
+
+    fun moveFocus(key: NavKey, extend: Boolean, columns: Int, pageRows: Int) {
+        val pane = currentPane ?: return
+        val index = pane.selection.focus?.let { pane.paths.indexOf(it) } ?: -1
+        val target = GridNavigation.target(index, pane.entries.size, columns, key, pageRows) ?: return
+        pane.selection = pane.selection.moveTo(pane.paths, target, extend)
+        pane.reveal = pane.paths[target]
+    }
+
+    private fun selectedFolder(): String? = currentPane?.selectedEntries?.singleOrNull()?.takeIf { it.isDirectory }?.path
+
+    // Opening.
+
+    fun openEntries(entries: List<FileEntry>, inNewTabs: Boolean = false) {
+        if (entries.isEmpty()) return
+        if (currentTab?.location == Location.Trash) return message(R.string.message_restore_to_open)
+        val (folders, files) = entries.partition { it.isDirectory }
+        val single = folders.singleOrNull()
+        if (single != null && files.isEmpty() && !inNewTabs) return navigate(Location.Folder(single.path))
+        folders.forEach { openTab(Location.Folder(it.path), select = false) }
+        files.forEach(::openFile)
+    }
+
+    private fun openFile(entry: FileEntry) = activityActions.trySend { activity ->
+        if (services.launcher.open(activity, entry)) services.settings.recordUse(entry.path) else requestOpenWith(entry)
+    }
+
+    fun requestOpenWith(entry: FileEntry) {
+        dialog = FilesDialog.OpenWith(entry, services.launcher.apps(entry))
+    }
+
+    fun openWith(entry: FileEntry, app: AppChoice) {
+        dialog = null
+        activityActions.trySend { activity ->
+            if (services.launcher.open(activity, entry, app.component)) services.settings.recordUse(entry.path)
+        }
+    }
+
+    fun share(entries: List<FileEntry>) {
+        val files = entries.filterNot { it.isDirectory }
+        if (files.isEmpty()) return
+        val title = getApplication<Application>().getString(R.string.action_share)
+        activityActions.trySend { activity -> services.launcher.share(activity, files, title) }
+    }
+
+    // Clipboard and transfers.
+
+    private fun copySelection(mode: ClipMode) {
+        val pane = currentPane ?: return
+        if (pane.location == Location.Trash) return
+        val paths = pane.selectedEntries.map { it.path }
+        if (paths.isEmpty()) return
+        services.clipboard.value = FileClipboard(mode, paths)
+    }
+
+    fun copyEntries(entries: List<FileEntry>, mode: ClipMode) {
+        if (entries.isEmpty()) return
+        services.clipboard.value = FileClipboard(mode, entries.map { it.path })
+    }
+
+    fun canPaste(): Boolean = services.clipboard.value != null && currentFolder != null
+
+    fun paste(targetDir: String?) {
+        val clip = services.clipboard.value ?: return
+        val dir = targetDir ?: return
+        if (startTransfer(clip.toRequest(dir)) && clip.mode == ClipMode.CUT) services.clipboard.value = null
+    }
+
+    private fun startTransfer(request: TransferRequest): Boolean {
+        val check = TransferRules.check(request)
+        if (check == TransferCheck.INTO_ITSELF) message(R.string.message_into_itself)
+        if (check != TransferCheck.OK) return false
+        val kind = TRANSFER_JOBS.getValue(request.kind)
+        val copyWord = getApplication<Application>().getString(R.string.copy_word)
+        services.jobs.start(kind, request.sources.size, Paths.name(request.targetDir), windowId, operations.transfer(request, copyWord))
+        return true
+    }
+
+    /** Drag and drop: our items move or copy ([DropPolicy]), other apps' items are copied in. */
+    fun drop(uris: List<Uri>, targetDir: String) {
+        val rootPaths = services.rootPaths()
+        val ours = uris.mapNotNull { FileShareProvider.pathOf(it, rootPaths) }
+        val foreign = uris.filter { it.authority != FileShareProvider.AUTHORITY }
+        if (ours.isNotEmpty()) {
+            DropPolicy.kindFor(ours, targetDir, roots)?.let { startTransfer(TransferRequest(it, ours, targetDir)) }
+        }
+        if (foreign.isEmpty()) return
+        val resolver = getApplication<Application>().contentResolver
+        services.jobs.start(JobKind.IMPORT, foreign.size, Paths.name(targetDir), windowId, operations.import(resolver, foreign, targetDir))
+    }
+
+    fun dropToTrash(uris: List<Uri>) {
+        val rootPaths = services.rootPaths()
+        trash(uris.mapNotNull { FileShareProvider.pathOf(it, rootPaths) })
+    }
+
+    // Trash and delete.
+
+    private fun trashSelection() {
+        val pane = currentPane ?: return
+        if (pane.location == Location.Trash) return requestDeleteSelection()
+        trash(pane.selectedEntries.map { it.path })
+    }
+
+    fun trash(paths: List<String>) {
+        if (paths.isEmpty()) return
+        services.jobs.start(JobKind.TRASH, paths.size, null, windowId, operations.trash(paths))
+    }
+
+    private fun requestDeleteSelection() = requestDelete(currentPane?.selectedEntries.orEmpty())
+
+    fun requestDelete(entries: List<FileEntry>) {
+        if (entries.isEmpty()) return
+        dialog = FilesDialog.ConfirmDelete(entries.map { it.path }, entries.first().name)
+    }
+
+    fun delete(paths: List<String>) {
+        dialog = null
+        services.jobs.start(JobKind.DELETE, paths.size, null, windowId, operations.delete(paths))
+    }
+
+    fun restore(entries: List<FileEntry>) {
+        if (entries.isEmpty()) return
+        services.jobs.start(JobKind.RESTORE, entries.size, null, windowId, operations.restore(entries.map { it.path }))
+    }
+
+    fun requestEmptyTrash() {
+        dialog = FilesDialog.ConfirmEmptyTrash
+    }
+
+    fun emptyTrash() {
+        dialog = null
+        services.jobs.start(JobKind.EMPTY_TRASH, 0, null, windowId, operations.emptyTrash())
+    }
+
+    // Names: rename, new folder, compress.
+
+    private fun requestRename() {
+        val entry = currentPane?.selectedEntries?.singleOrNull() ?: return
+        if (currentTab?.location == Location.Trash) return
+        dialog = FilesDialog.Rename(entry)
+    }
+
+    fun requestRename(entry: FileEntry) {
+        dialog = FilesDialog.Rename(entry)
+    }
+
+    fun checkName(dir: String, name: String, current: String? = null): NameProblem? =
+        NameRules.check(name, { taken -> !taken.equals(current, ignoreCase = true) && File(dir, taken).exists() }, current)
+
+    fun rename(entry: FileEntry, name: String) {
+        dialog = null
+        if (name == entry.name) return
+        val target = Paths.child(entry.parent, name)
+        viewModelScope.launch {
+            val isDone = withContext(Dispatchers.IO) { File(entry.path).renameTo(File(target)) }
+            if (!isDone) return@launch message(R.string.message_rename_failed, entry.name)
+            afterLocalChange(UndoStep.Renamed(entry.path, target), listOf(target), entry.parent)
+        }
+    }
+
+    private fun requestNewFolder() {
+        val dir = currentFolder ?: return
+        val word = getApplication<Application>().getString(R.string.new_folder_name)
+        dialog = FilesDialog.NewFolder(dir, ConflictNames.keepBoth(word, true) { File(dir, it).exists() })
+    }
+
+    fun createFolder(dir: String, name: String) {
+        dialog = null
+        val path = Paths.child(dir, name)
+        viewModelScope.launch {
+            val isDone = withContext(Dispatchers.IO) { File(path).mkdir() }
+            if (!isDone) return@launch message(R.string.message_new_folder_failed)
+            afterLocalChange(UndoStep.Created(listOf(path)), listOf(path), dir)
+        }
+    }
+
+    fun requestCompress(entries: List<FileEntry>) {
+        val dir = currentFolder ?: entries.firstOrNull()?.parent ?: return
+        val paths = entries.map { it.path }
+        val name = ZipArchives.archiveName(paths, getApplication<Application>().getString(R.string.archive_name))
+        dialog = FilesDialog.Compress(paths, dir, ConflictNames.keepBoth(name, false) { File(dir, it).exists() })
+    }
+
+    fun compress(paths: List<String>, dir: String, name: String) {
+        dialog = null
+        val target = Paths.child(dir, if (FileTypes.isExtractable(name)) name else "$name.zip")
+        services.jobs.start(JobKind.COMPRESS, paths.size, Paths.name(target), windowId, operations.compress(paths, target))
+    }
+
+    fun extract(entries: List<FileEntry>) = entries.filter { FileTypes.isExtractable(it.name) }.forEach { entry ->
+        services.jobs.start(JobKind.EXTRACT, 1, entry.name, windowId, operations.extract(entry.path))
+    }
+
+    private suspend fun afterLocalChange(step: UndoStep, select: List<String>, folder: String) {
+        services.undo.value = services.undo.value.push(step)
+        tabs.tabs.map { paneFor(it.id) }.filter { it.location?.folderPath == folder }.forEach { it.pendingSelect = select }
+        services.changes.emit(setOf(folder))
+    }
+
+    // Undo.
+
+    private fun undo() {
+        val (step, rest) = services.undo.value.pop() ?: return message(R.string.message_nothing_to_undo)
+        services.undo.value = rest
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) { UndoRunner(services.trashCans()).undo(step) }
+            currentPane?.pendingSelect = outcome.paths
+            services.changes.emit((outcome.paths + step.touchedPaths).mapNotNull(Paths::parent).toSet())
+            if (outcome.errors.isNotEmpty()) message(R.string.message_undo_failed)
+        }
+    }
+
+    // Properties, bookmarks, volumes, view.
+
+    private fun showProperties() {
+        val pane = currentPane ?: return
+        val selected = pane.selectedEntries
+        val entries = selected.ifEmpty { listOfNotNull(currentFolder?.let { DirectoryLister.entryFor(File(it)) }) }
+        if (entries.isNotEmpty()) dialog = FilesDialog.Properties(entries)
+    }
+
+    fun showProperties(entries: List<FileEntry>) {
+        if (entries.isNotEmpty()) dialog = FilesDialog.Properties(entries)
+    }
+
+    fun showFolderProperties(path: String) {
+        dialog = FilesDialog.Properties(listOf(DirectoryLister.entryFor(File(path))))
+    }
+
+    fun toggleBookmark(path: String) = services.settings.updateBookmarks { if (it.has(path)) it.remove(path) else it.add(path) }
+
+    fun renameBookmark(path: String, label: String) {
+        dialog = null
+        services.settings.updateBookmarks { it.rename(path, label) }
+    }
+
+    fun moveBookmark(path: String, toIndex: Int) = services.settings.updateBookmarks { it.move(path, toIndex) }
+
+    fun eject(root: StorageRoot) {
+        val onVolume = tabs.tabs.filter { tab -> tab.location.folderPath?.let { Paths.isInside(it, root.path) } == true }
+        onVolume.forEach { tab -> tabs = tabs.navigate(tab.id, Location.Folder(home)) }
+        onVolume.forEach { load(it.id) }
+        viewModelScope.launch {
+            val isDone = withContext(Dispatchers.IO) { services.storage.eject(root) }
+            message(if (isDone) R.string.message_ejected else R.string.message_eject_failed, root.label)
+        }
+    }
+
+    fun setViewMode(mode: ViewMode) = services.settings.updateView { it.copy(viewMode = mode) }
+
+    fun sortBy(field: SortField) = services.settings.updateView { it.copy(sort = it.sort.toggle(field)) }
+
+    fun setSortDescending(descending: Boolean) = services.settings.updateView { it.copy(sort = it.sort.copy(descending = descending)) }
+
+    fun setSortField(field: SortField) = services.settings.updateView { it.copy(sort = it.sort.copy(field = field)) }
+
+    fun setSidebarWidth(width: Int) = services.settings.updateView { it.copy(sidebarWidth = width) }
+
+    fun setSearchSubfolders(isOn: Boolean) = services.settings.updateView { it.copy(searchSubfolders = isOn) }
+
+    fun openMenu(target: MenuTarget, position: IntOffset) {
+        menu = ContextMenuRequest(target, position)
+    }
+
+    // Results of operations.
+
+    private fun onJobFinished(event: JobFinished) {
+        if (event.window != windowId) return
+        val outcome = event.outcome
+        if (outcome.select.isNotEmpty()) {
+            val folder = outcome.select.firstNotNullOfOrNull(Paths::parent)
+            tabs.tabs.map { paneFor(it.id) }.filter { it.location?.folderPath == folder }.forEach { it.pendingSelect = outcome.select }
+        }
+        if (outcome.errors.isEmpty()) return
+        if (event.kind == JobKind.TRASH) {
+            dialog = FilesDialog.TrashFailed(outcome.errors.map { it.path })
+            return
+        }
+        messages.trySend(UiMessage(plural = R.plurals.message_job_errors, quantity = outcome.errors.size))
+    }
+
+    private fun message(text: Int, vararg args: Any) {
+        messages.trySend(UiMessage(text, args.toList()))
+    }
+
+    private companion object {
+        val WINDOW_IDS = AtomicInteger()
+        const val RELOAD_DELAY_MILLIS = 300L
+        const val SEARCH_DELAY_MILLIS = 150L
+        const val FLUSH_MILLIS = 250L
+        const val MAX_RESULTS = 5_000
+        val TRANSFER_JOBS = mapOf(TransferKind.COPY to JobKind.COPY, TransferKind.MOVE to JobKind.MOVE)
+    }
+}

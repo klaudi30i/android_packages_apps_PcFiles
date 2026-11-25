@@ -40,11 +40,14 @@ object ExternalStorageDocs {
         return Paths.normalize("$base/$relative")
     }
 
-    private fun baseFor(rootId: String, primaryPath: String, volumesByUuid: Map<String, String>): String? = when (rootId) {
-        "primary" -> primaryPath
-        "home" -> Paths.child(primaryPath, "Documents")
-        else -> volumesByUuid[rootId]
-    }
+    /** The provider's own roots; other root ids are volume uuids. */
+    private val NAMED_ROOTS: Map<String, (String) -> String> = mapOf(
+        "primary" to { primary -> primary },
+        "home" to { primary -> Paths.child(primary, "Documents") },
+    )
+
+    private fun baseFor(rootId: String, primaryPath: String, volumesByUuid: Map<String, String>): String? =
+        NAMED_ROOTS[rootId]?.invoke(primaryPath) ?: volumesByUuid[rootId]
 
     fun pathForFileUri(uri: String): String? {
         if (!uri.startsWith(FILE_SCHEME)) return null

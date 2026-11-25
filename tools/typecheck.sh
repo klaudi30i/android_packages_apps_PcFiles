@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compiles the app (core + Compose UI) on the host with the tree's Kotlin compiler and Compose plugin,
-# against the prebuilt androidx jars and the framework and coroutines jars of a previous build
+# against the prebuilt androidx jars and the framework, MediaProvider module and coroutines jars of a previous build
 # (out/soong/.intermediates). A quick check before a full build; it builds no APK.
 #   tools/typecheck.sh [WORK_DIR]
 set -e
@@ -23,17 +23,31 @@ for a in $(cd "$M" && ls -d compose/*/* lifecycle/* activity/* savedstate/* navi
   done
 done
 
-# R with the string ids the code uses.
-python3 - "$HERE/res/values/strings.xml" "$WORK/gen/R.kt" <<'PY'
+# R with the string, plural and drawable ids the code uses.
+python3 - "$HERE/res" "$WORK/gen/R.kt" <<'PY'
 import sys, xml.etree.ElementTree as ET
-names = [e.get("name") for e in ET.parse(sys.argv[1]).getroot() if e.tag == "string"]
-ids = "\n".join(f"        const val {n} = {i + 1}" for i, n in enumerate(names))
-open(sys.argv[2], "w").write(f"package org.lineageos.pcfiles\n\nobject R {{\n    object string {{\n{ids}\n    }}\n}}\n")
+from pathlib import Path
+res = Path(sys.argv[1])
+root = ET.parse(res / "values" / "strings.xml").getroot()
+kinds = {
+    "string": [e.get("name") for e in root if e.tag == "string"],
+    "plurals": [e.get("name") for e in root if e.tag == "plurals"],
+    "drawable": sorted(f.stem for f in (res / "drawable").glob("*.xml")),
+}
+blocks = []
+for kind, names in kinds.items():
+    ids = "\n".join(f"        const val {n} = {i + 1}" for i, n in enumerate(names))
+    blocks.append(f"    object {kind} {{\n{ids}\n    }}")
+body = "\n".join(blocks)
+open(sys.argv[2], "w").write(f"package org.lineageos.pcfiles\n\nobject R {{\n{body}\n}}\n")
 PY
 
 CP=$(ls "$WORK"/libs/*.jar | tr '\n' ':')
 CP=$CP$INTER/external/kotlinx.coroutines/kotlinx_coroutines/linux_glibc_common/combined/kotlinx_coroutines.jar
 CP=$CP:$INTER/frameworks/base/framework-minus-apex/android_common/combined/framework.jar
+# MediaStore and PdfRenderer live in the MediaProvider module, outside framework.jar.
+CP=$CP:$INTER/packages/providers/MediaProvider/apex/framework/framework-mediaprovider.impl/android_common_apex31/combined/framework-mediaprovider.jar
+CP=$CP:$INTER/packages/providers/MediaProvider/pdf/framework-v/framework-pdf-v.impl/android_common_apex31/combined/framework-pdf-v.jar
 JAVA_OPTS="-Xmx1536m" nice -n 19 "$TOP/external/kotlinc/bin/kotlinc" -no-reflect -jvm-target 21 \
   -Xplugin="$TOP/external/kotlinc/lib/compose-compiler-plugin.jar" \
   -cp "$CP" -d "$WORK/out" "$HERE/core/src" "$HERE/src" "$WORK/gen"
