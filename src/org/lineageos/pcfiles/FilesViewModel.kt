@@ -210,6 +210,15 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         saveSession()
     }
 
+    /** Selects [path] in the tabs that show its folder, once their listing arrives. */
+    fun revealWhenShown(path: String) {
+        val folder = Paths.parent(path) ?: return
+        tabs.tabs.map { paneFor(it.id) }.filter { it.location?.folderPath == folder }.forEach { pane ->
+            pane.pendingSelect = listOf(path)
+            applyListing(pane)
+        }
+    }
+
     fun openTab(location: Location, select: Boolean = true) {
         val previous = tabs.selectedId
         val opened = tabs.open(FolderTab.at(nextTabId++, location))
@@ -548,12 +557,12 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         if (pane.location == Location.Trash) return
         val paths = pane.selectedEntries.map { it.path }
         if (paths.isEmpty()) return
-        services.clipboard.value = FileClipboard(mode, paths)
+        setClipboard(FileClipboard(mode, paths))
     }
 
     fun copyEntries(entries: List<FileEntry>, mode: ClipMode) {
         if (entries.isEmpty()) return
-        services.clipboard.value = FileClipboard(mode, entries.map { it.path })
+        setClipboard(FileClipboard(mode, entries.map { it.path }))
     }
 
     fun canPaste(): Boolean = services.clipboard.value != null && currentFolder != null
@@ -561,7 +570,17 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun paste(targetDir: String?) {
         val clip = services.clipboard.value ?: return
         val dir = targetDir ?: return
-        if (startTransfer(clip.toRequest(dir)) && clip.mode == ClipMode.CUT) services.clipboard.value = null
+        if (startTransfer(clip.toRequest(dir)) && clip.mode == ClipMode.CUT) setClipboard(null)
+    }
+
+    private fun setClipboard(clip: FileClipboard?) {
+        services.clipboard.value = clip
+        services.systemClipboard.publish(clip)
+    }
+
+    /** A window got the focus: files copied or cut on the desktop (or another app) paste here. */
+    fun syncClipboard() {
+        services.clipboard.value = services.systemClipboard.sync(services.clipboard.value)
     }
 
     private fun startTransfer(request: TransferRequest): Boolean {
@@ -574,13 +593,16 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** Drag and drop: our items move or copy ([DropPolicy]), other apps' items are copied in. */
+    /**
+     * Drag and drop: our items, and other apps' items that name a file of the volumes (the desktop's,
+     * the media store's), move or copy ([DropPolicy]); other apps' content is copied in.
+     */
     fun drop(uris: List<Uri>, targetDir: String) {
-        val rootPaths = services.rootPaths()
-        val ours = uris.mapNotNull { FileShareProvider.pathOf(it, rootPaths) }
-        val foreign = uris.filter { it.authority != FileShareProvider.AUTHORITY }
-        if (ours.isNotEmpty()) {
-            DropPolicy.kindFor(ours, targetDir, roots)?.let { startTransfer(TransferRequest(it, ours, targetDir)) }
+        val paths = uris.associateWith(::pathOfDropped)
+        val local = paths.values.filterNotNull()
+        val foreign = paths.filterValues { it == null }.keys.toList()
+        if (local.isNotEmpty()) {
+            DropPolicy.kindFor(local, targetDir, roots)?.let { startTransfer(TransferRequest(it, local, targetDir)) }
         }
         if (foreign.isEmpty()) return
         val resolver = getApplication<Application>().contentResolver
@@ -588,8 +610,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dropToTrash(uris: List<Uri>) {
+        trash(uris.mapNotNull(::pathOfDropped))
+    }
+
+    private fun pathOfDropped(uri: Uri): String? {
         val rootPaths = services.rootPaths()
-        trash(uris.mapNotNull { FileShareProvider.pathOf(it, rootPaths) })
+        return FileShareProvider.pathOf(uri, rootPaths)
+            ?: ContentPaths.read(getApplication<Application>().contentResolver, uri, rootPaths)
     }
 
     // Trash and delete.

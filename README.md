@@ -57,7 +57,9 @@ Two tabs: Ctrl+T opens one, the plus button too.
   rectangle dragged from empty space (Ctrl adds), Ctrl+A, arrows / Home / End / PageUp / PageDown (Shift extends),
   Escape clears. A pill at the bottom right shows the selection and its size.
 - **Clipboard and transfers**: Ctrl+C, Ctrl+X (cut items are dimmed), Ctrl+V, "Paste into folder", between tabs
-  and windows. Copies and moves run in the app (not the window) with progress (a ring in the header; the popup
+  and windows, and with the desktop: Copy and Cut also go to Android's clipboard (the files' `content://` URIs,
+  copy or cut in the clip's extras, `SystemClipboard`), and a window that gets the focus takes the files the
+  desktop (or another app) put there; text copied elsewhere replaces them, as on a desktop. Copies and moves run in the app (not the window) with progress (a ring in the header; the popup
   lists each operation with bytes or items and a cancel button), and a foreground service with a notification when
   they last more than a second. Conflicts ask Replace (Merge for two folders) / Skip / Keep both / Cancel, with
   "Apply to all". A move within a volume is a rename; otherwise files are copied to a hidden `.name.part` file
@@ -75,7 +77,9 @@ Two tabs: Ctrl+T opens one, the plus button too.
   Ctrl+Z undoes rename, move, copy, new folder, compress, extract and trash.
 - **Drag and drop**: dragging items starts a system drag of `content://` URIs, so they go to other tabs (resting
   on a tab switches to it), folders, places, crumbs, other windows of the app and other apps. Within a volume
-  items move, to another volume they are copied. Items dropped from other apps are copied in.
+  items move, to another volume they are copied. Items dropped from other apps are copied in, unless their URI
+  names a file of the user's volumes (the desktop's and the media store's URIs tell their path): those move or
+  copy like the app's own.
 - **Opening**: double click or Enter opens with the default app ("Open with <app>" in the menu); "Open with other
   app" lists every app for the type. Folders open in place. Share sends files to the share sheet. APKs go to the
   package installer. Files the app opens are listed in Recent with the files that changed lately (media store).
@@ -108,8 +112,11 @@ dragged, only under the user's volumes, through URI grants.
   `default_workspace_desktop.xml` resolves with `MATCH_DEFAULT_ONLY`), and handles `VIEW` of
   `vnd.android.document/root` and `/directory` (the external storage provider's roots and folders, as Settings'
   storage page sends them), `file://` folders (`inode/directory`, `resource/folder`) and `VIEW_DOWNLOADS`, at
-  priority 10 (a privileged app's priority counts, so it wins over DocumentsUI). Folders of other document
-  providers are passed on to DocumentsUI.
+  priority 10 (a privileged app's priority counts, so it wins over DocumentsUI). A `content://` URI whose provider
+  tells the path (the desktop's folders, the media store's) opens that folder; folders of other document
+  providers are passed on to DocumentsUI. `org.lineageos.pcfiles.extra.PATH` opens a folder and
+  `org.lineageos.pcfiles.extra.SELECT` selects an item in it (the desktop's "Show in Files").
+- The sidebar lists Desktop, the folder whose files the desktop (Launcher3 of LineageOS for PCs) shows.
 - `etc/pcfiles-sysconfig.xml` (`system_ext/etc/sysconfig`) disables DocumentsUI's `.LauncherActivity` alias with
   `<component-override>`, so there is one "Files" in All Apps.
 - `etc/privapp-permissions-pcfiles.xml`: `MOUNT_UNMOUNT_FILESYSTEMS` (eject; Disks' unmount receiver also

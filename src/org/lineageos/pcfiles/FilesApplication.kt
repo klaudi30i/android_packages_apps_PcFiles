@@ -27,6 +27,9 @@ class FilesServices(val app: Application) {
     val settings = FilesSettings(app)
     val roots = MutableStateFlow(storage.readRoots())
     val clipboard = MutableStateFlow<FileClipboard?>(null)
+
+    /** Android's clipboard, shared with the desktop: Copy and Cut publish there, a focused window reads it. */
+    val systemClipboard = SystemClipboard(app, ::rootPaths)
     val undo = MutableStateFlow(UndoHistory.EMPTY)
 
     /** Folders an operation changed; open tabs showing them reload. */

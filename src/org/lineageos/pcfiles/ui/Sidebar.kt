@@ -64,8 +64,8 @@ private const val MAX_SIDEBAR = 420
 /** The sidebar's sections: standard places, volumes, bookmarks. */
 private val SECTIONS: List<Set<PlaceKind>> = listOf(
     setOf(
-        PlaceKind.RECENT, PlaceKind.HOME, PlaceKind.DOCUMENTS, PlaceKind.DOWNLOADS, PlaceKind.PICTURES,
-        PlaceKind.MUSIC, PlaceKind.VIDEOS, PlaceKind.TRASH,
+        PlaceKind.RECENT, PlaceKind.HOME, PlaceKind.DESKTOP, PlaceKind.DOCUMENTS, PlaceKind.DOWNLOADS,
+        PlaceKind.PICTURES, PlaceKind.MUSIC, PlaceKind.VIDEOS, PlaceKind.TRASH,
     ),
     setOf(PlaceKind.VOLUME),
     setOf(PlaceKind.BOOKMARK),

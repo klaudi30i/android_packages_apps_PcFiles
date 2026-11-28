@@ -27,6 +27,7 @@ import org.lineageos.pcfiles.core.folderPath
 val PLACE_NAMES: Map<PlaceKind, Int> = mapOf(
     PlaceKind.RECENT to R.string.place_recent,
     PlaceKind.HOME to R.string.place_home,
+    PlaceKind.DESKTOP to R.string.place_desktop,
     PlaceKind.DOCUMENTS to R.string.place_documents,
     PlaceKind.DOWNLOADS to R.string.place_downloads,
     PlaceKind.PICTURES to R.string.place_pictures,

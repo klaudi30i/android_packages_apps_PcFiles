@@ -17,8 +17,8 @@ class PlacesTest {
         val kinds = places.map { it.kind }
         assertEquals(
             listOf(
-                PlaceKind.RECENT, PlaceKind.HOME, PlaceKind.DOCUMENTS, PlaceKind.DOWNLOADS, PlaceKind.PICTURES,
-                PlaceKind.MUSIC, PlaceKind.VIDEOS, PlaceKind.TRASH, PlaceKind.VOLUME,
+                PlaceKind.RECENT, PlaceKind.HOME, PlaceKind.DESKTOP, PlaceKind.DOCUMENTS, PlaceKind.DOWNLOADS,
+                PlaceKind.PICTURES, PlaceKind.MUSIC, PlaceKind.VIDEOS, PlaceKind.TRASH, PlaceKind.VOLUME,
             ),
             kinds,
         )

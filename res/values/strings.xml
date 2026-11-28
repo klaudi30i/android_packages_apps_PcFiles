@@ -5,6 +5,7 @@
     <!-- Sidebar and path bar -->
     <string name="place_recent">Recent</string>
     <string name="place_home">Home</string>
+    <string name="place_desktop">Desktop</string>
     <string name="place_documents">Documents</string>
     <string name="place_downloads">Downloads</string>
     <string name="place_pictures">Pictures</string>

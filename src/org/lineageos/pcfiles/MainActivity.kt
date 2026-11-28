@@ -3,6 +3,7 @@ package org.lineageos.pcfiles
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import org.lineageos.pcfiles.core.ExternalStorageDocs
 import org.lineageos.pcfiles.core.Location
+import org.lineageos.pcfiles.core.Paths
 import org.lineageos.pcfiles.core.StorageRoots
 import org.lineageos.pcfiles.ui.FilesScreen
 import org.lineageos.pcfiles.ui.FilesTheme
@@ -28,6 +30,7 @@ open class MainActivity : ComponentActivity() {
         viewModel.isMainWindow = isMainWindow
         val locations = if (savedInstanceState == null) route(intent) else emptyList()
         viewModel.start(locations, restoreSession = isMainWindow)
+        if (savedInstanceState == null) revealAsked(intent)
         setContent {
             FilesTheme {
                 FilesScreen(viewModel)
@@ -38,7 +41,24 @@ open class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         route(intent).forEach { viewModel.openTab(it) }
+        revealAsked(intent)
     }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) viewModel.syncClipboard()
+    }
+
+    /** The item an intent asks to show selected: EXTRA_SELECT in EXTRA_PATH, or a file a URI names. */
+    private fun revealAsked(intent: Intent) {
+        val path = intent.getStringExtra(EXTRA_PATH)?.let { folder ->
+            intent.getStringExtra(EXTRA_SELECT)?.let { name -> Paths.child(folder, name) }
+        } ?: intent.data?.let(::pathOfContent)?.takeUnless { File(it).isDirectory }
+        path?.let(viewModel::revealWhenShown)
+    }
+
+    private fun pathOfContent(uri: Uri): String? =
+        ContentPaths.read(contentResolver, uri, services.rootPaths())
 
     override fun onResume() {
         super.onResume()
@@ -62,6 +82,7 @@ open class MainActivity : ComponentActivity() {
         val volumes = roots.mapNotNull { root -> root.uuid?.let { it to root.path } }.toMap()
         val path = ExternalStorageDocs.pathForFileUri(uri.toString())
             ?: ExternalStorageDocs.pathForUri(uri.authority, uri.pathSegments, primary, volumes)
+            ?: pathOfContent(uri)
         if (path != null) return listOf(Location.Folder(folderOf(path)))
         forwardToDocumentsUi(intent)
         return emptyList()
@@ -83,6 +104,8 @@ open class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PATH = "org.lineageos.pcfiles.extra.PATH"
+        /** With [EXTRA_PATH]: the name of the item to select there (the desktop's "Show in Files"). */
+        const val EXTRA_SELECT = "org.lineageos.pcfiles.extra.SELECT"
         private const val ACTION_VIEW_DOWNLOADS = "android.intent.action.VIEW_DOWNLOADS"
         private const val DOCUMENTS_UI = "com.android.documentsui"
 

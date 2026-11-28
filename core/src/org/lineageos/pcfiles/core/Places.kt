@@ -23,7 +23,7 @@ object StorageRoots {
     fun primary(roots: List<StorageRoot>): StorageRoot? = roots.firstOrNull { it.isPrimary }
 }
 
-enum class PlaceKind { RECENT, HOME, DOCUMENTS, DOWNLOADS, PICTURES, MUSIC, VIDEOS, TRASH, VOLUME, BOOKMARK }
+enum class PlaceKind { RECENT, HOME, DESKTOP, DOCUMENTS, DOWNLOADS, PICTURES, MUSIC, VIDEOS, TRASH, VOLUME, BOOKMARK }
 
 /** A sidebar entry. [label] is set for volumes and bookmarks; the other kinds have a fixed text. */
 data class Place(
@@ -35,8 +35,9 @@ data class Place(
 )
 
 object Places {
-    /** The standard folders of the user's storage (Android's names: Download, Movies). */
+    /** The standard folders of the user's storage (Android's names: Download, Movies; the desktop's Desktop). */
     private val STANDARD_FOLDERS = listOf(
+        PlaceKind.DESKTOP to "Desktop",
         PlaceKind.DOCUMENTS to "Documents",
         PlaceKind.DOWNLOADS to "Download",
         PlaceKind.PICTURES to "Pictures",

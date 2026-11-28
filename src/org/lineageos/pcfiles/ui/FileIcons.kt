@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderZip
@@ -85,6 +86,7 @@ private val KIND_COLORS: Map<FileKind, Color> = mapOf(
 val PLACE_ICONS: Map<PlaceKind, ImageVector> = mapOf(
     PlaceKind.RECENT to Icons.Filled.History,
     PlaceKind.HOME to Icons.Filled.Home,
+    PlaceKind.DESKTOP to Icons.Filled.DesktopWindows,
     PlaceKind.DOCUMENTS to Icons.Filled.Description,
     PlaceKind.DOWNLOADS to Icons.Filled.Download,
     PlaceKind.PICTURES to Icons.Filled.Photo,
