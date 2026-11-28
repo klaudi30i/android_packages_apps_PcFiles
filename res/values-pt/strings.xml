@@ -201,7 +201,9 @@
     <string name="message_nothing_to_undo">Nada para desfazer.</string>
     <string name="message_undo_failed">Não foi possível desfazer tudo.</string>
     <string name="message_restore_to_open">Restaure o item para abri-lo.</string>
+    <string name="volume_unnamed">Volume de %1$s</string>
     <string name="message_ejected">“%1$s” pode ser removido.</string>
+    <string name="message_unmounted">“%1$s” foi desmontado.</string>
     <string name="message_eject_failed">Não foi possível ejetar “%1$s”.</string>
     <plurals name="message_job_errors">
         <item quantity="one">%1$d item falhou.</item>

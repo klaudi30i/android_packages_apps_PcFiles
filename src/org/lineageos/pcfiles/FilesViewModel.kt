@@ -62,6 +62,14 @@ import org.lineageos.pcfiles.core.ViewMode
 import org.lineageos.pcfiles.core.ZipArchives
 import org.lineageos.pcfiles.core.folderPath
 
+/** After an eject: a removable volume can be unplugged, a partition Disks mounted is just unmounted. */
+private val EJECT_MESSAGES: Map<Pair<Boolean, Boolean>, Int> = mapOf(
+    (true to false) to R.string.message_ejected,
+    (true to true) to R.string.message_unmounted,
+    (false to false) to R.string.message_eject_failed,
+    (false to true) to R.string.message_eject_failed,
+)
+
 /** One window: its tabs, what each tab shows, dialogs and menus. Shared state lives in [FilesServices]. */
 class FilesViewModel(app: Application) : AndroidViewModel(app) {
     val services = app.services
@@ -733,7 +741,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         onVolume.forEach { load(it.id) }
         viewModelScope.launch {
             val isDone = withContext(Dispatchers.IO) { services.storage.eject(root) }
-            message(if (isDone) R.string.message_ejected else R.string.message_eject_failed, root.label)
+            message(EJECT_MESSAGES.getValue(isDone to root.isDiskMount), root.label)
         }
     }
 

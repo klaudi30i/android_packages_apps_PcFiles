@@ -11,7 +11,8 @@
   design explanations (`tests/test_strings.py` also checks plurals and that every `R.string`/`R.plurals` used
   exists). `tools/typecheck.sh` generates `R` with strings, plurals and drawables only.
 - Storage: paths come from `StorageManager` for the running user (HSUM: user 10). Never hardcode
-  `/storage/emulated/0`.
+  `/storage/emulated/0`. Partitions Disks (PcDisks) mounts come from this app's mountinfo under `/mnt/pcdisks`
+  (`DiskMounts`, `StorageAccess.watchMounts`) and are ejected through Disks' `UNMOUNT` broadcast.
 - Operations that touch files run in `FileJobs` (application scope, off the main thread); a window only starts
   them and reacts to `JobFinished`. Shared state (clipboard, undo, settings, roots) lives in `FilesServices`.
 - GNOME Files is a behavior and layout reference only: never copy its code or assets.

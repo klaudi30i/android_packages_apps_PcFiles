@@ -45,6 +45,8 @@ PY
 CP=$(ls "$WORK"/libs/*.jar | tr '\n' ':')
 CP=$CP$INTER/external/kotlinx.coroutines/kotlinx_coroutines/linux_glibc_common/combined/kotlinx_coroutines.jar
 CP=$CP:$INTER/frameworks/base/framework-minus-apex/android_common/combined/framework.jar
+# android.system.Os (the mount watcher) is libcore's, in the ART module.
+CP=$CP:$INTER/libcore/core-libart/android_common_apex31/combined/core-libart.jar
 # MediaStore and PdfRenderer live in the MediaProvider module, outside framework.jar.
 CP=$CP:$INTER/packages/providers/MediaProvider/apex/framework/framework-mediaprovider.impl/android_common_apex31/combined/framework-mediaprovider.jar
 CP=$CP:$INTER/packages/providers/MediaProvider/pdf/framework-v/framework-pdf-v.impl/android_common_apex31/combined/framework-pdf-v.jar

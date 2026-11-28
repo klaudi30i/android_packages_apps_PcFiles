@@ -92,6 +92,13 @@ itself with `AppOpsManager.setMode`, which `MANAGE_APP_OPS_MODES` permits, and a
 the Settings page). Paths come from `StorageManager.getStorageVolumes()` of the running user, so with HSUM the
 home is `/storage/emulated/10`; nothing assumes user 0.
 
+Partitions that Disks (`packages/apps/PcDisks`) mounts are volumes too. Its service mounts them under
+`/mnt/pcdisks/<label>`, and the mounts reach this app's mount namespace by propagation, so `StorageAccess` reads
+them from the app's own `/proc/self/mountinfo` (`core/DiskMounts`); a background thread waits on that file
+(`POLLPRI`, which the kernel raises on every mount change) and refreshes the sidebar. A folder named after its
+partition (`sda1`, `nvme0n1p3`) is shown as "<size> volume". Their eject button sends the ordered broadcast
+`org.lineageos.pcdisks.action.UNMOUNT` (extra `path`) to Disks, whose result code says whether it worked.
+
 `FileShareProvider` (`org.lineageos.pcfiles.files`, not exported) serves the files other apps open, receive or get
 dragged, only under the user's volumes, through URI grants.
 
@@ -105,7 +112,8 @@ dragged, only under the user's volumes, through URI grants.
   providers are passed on to DocumentsUI.
 - `etc/pcfiles-sysconfig.xml` (`system_ext/etc/sysconfig`) disables DocumentsUI's `.LauncherActivity` alias with
   `<component-override>`, so there is one "Files" in All Apps.
-- `etc/privapp-permissions-pcfiles.xml`: `MOUNT_UNMOUNT_FILESYSTEMS` (eject).
+- `etc/privapp-permissions-pcfiles.xml`: `MOUNT_UNMOUNT_FILESYSTEMS` (eject; Disks' unmount receiver also
+  requires it).
 - `etc/default-permissions-pcfiles.xml`: `POST_NOTIFICATIONS` (progress of long operations).
 
 ## Code
@@ -114,7 +122,8 @@ dragged, only under the user's volumes, through URI grants.
   `StorageRoots`, `Breadcrumbs`, `FolderTabs` and `TabSession`, `Sorting` (natural order, columns), `Selection`
   (with keyboard and rubber band), `Shortcuts` (the key table, keys allowed while typing, type to search),
   `FileTypes`, `Zoom`, `Bookmarks`, `Transfers` (clipboard, rules, drop policy, conflict names), `NameRules`,
-  `Formats` (sizes, dates, search matching), `Uris` (content URI paths, external storage document ids), and the
+  `Formats` (sizes, dates, search matching), `Uris` (content URI paths, external storage document ids),
+  `DiskMounts` (Disks' mounts in mountinfo), and the
   file system side: `TransferEngine`, `Trash` (`TrashCan`, `TrashCans`, `TrashInfo`), `FileSystem` (lister,
   deleter, stats, search, recent), `ZipArchives`, `Undo`.
 - `src/`: `FilesApplication` and `FilesServices` (what every window shares), `FilesViewModel` (one window: tabs,

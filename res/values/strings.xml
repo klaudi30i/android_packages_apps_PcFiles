@@ -201,7 +201,9 @@
     <string name="message_nothing_to_undo">Nothing to undo.</string>
     <string name="message_undo_failed">Could not undo everything.</string>
     <string name="message_restore_to_open">Restore the item to open it.</string>
+    <string name="volume_unnamed">%1$s volume</string>
     <string name="message_ejected">“%1$s” can be unplugged.</string>
+    <string name="message_unmounted">“%1$s” is unmounted.</string>
     <string name="message_eject_failed">Could not eject “%1$s”.</string>
     <plurals name="message_job_errors">
         <item quantity="one">%1$d item failed.</item>

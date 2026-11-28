@@ -3,7 +3,8 @@ package org.lineageos.pcfiles.core
 /**
  * A storage volume the user can browse: the primary one is the user's own (/storage/emulated/<user>),
  * the others are SD cards, USB drives and other partitions. [id] is the volume id (eject), [uuid] the
- * file system uuid (document ids of other apps).
+ * file system uuid (document ids of other apps). [isDiskMount]: a partition Disks mounted (DiskMounts),
+ * which Disks also ejects.
  */
 data class StorageRoot(
     val path: String,
@@ -12,6 +13,7 @@ data class StorageRoot(
     val isRemovable: Boolean,
     val id: String? = null,
     val uuid: String? = null,
+    val isDiskMount: Boolean = false,
 )
 
 object StorageRoots {
