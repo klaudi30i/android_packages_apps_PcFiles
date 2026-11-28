@@ -169,6 +169,11 @@ jars of a previous build in `out/soong/.intermediates`; it builds no APK. In Soo
 - Recent is files changed lately (media store) plus files opened from this app, not every app's recent files.
 - SELinux: the device is permissive; the app runs as `platform_app` and its access under enforcing is not checked.
 
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). Copyright 2026 Mateus Seiboth. Third-party code keeps its own
+license (see Credits).
+
 ## Credits
 
 This app is part of LineageOS for PCs and builds on:
