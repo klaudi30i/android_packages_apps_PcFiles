@@ -1,6 +1,7 @@
 package org.lineageos.pcfiles.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,18 +71,23 @@ private val KIND_ICONS: Map<FileKind, ImageVector> = mapOf(
     FileKind.OTHER to Icons.AutoMirrored.Filled.InsertDriveFile,
 )
 
+/** A kind's hue on a light surface and its lighter tone on a dark one. */
+private class KindHue(val light: Color, val dark: Color)
+
 /** Fixed hues per kind, so types are told apart at a glance; folders use the theme's primary color. */
-private val KIND_COLORS: Map<FileKind, Color> = mapOf(
-    FileKind.IMAGE to Color(0xFF2E7D32),
-    FileKind.VIDEO to Color(0xFFC62828),
-    FileKind.AUDIO to Color(0xFF6A1B9A),
-    FileKind.PDF to Color(0xFFD32F2F),
-    FileKind.DOCUMENT to Color(0xFF1565C0),
-    FileKind.SPREADSHEET to Color(0xFF2E7D32),
-    FileKind.PRESENTATION to Color(0xFFEF6C00),
-    FileKind.ARCHIVE to Color(0xFF6D4C41),
-    FileKind.APK to Color(0xFF558B2F),
+private val KIND_COLORS: Map<FileKind, KindHue> = mapOf(
+    FileKind.IMAGE to KindHue(Color(0xFF2E7D32), Color(0xFF81C784)),
+    FileKind.VIDEO to KindHue(Color(0xFFC62828), Color(0xFFEF9A9A)),
+    FileKind.AUDIO to KindHue(Color(0xFF6A1B9A), Color(0xFFCE93D8)),
+    FileKind.PDF to KindHue(Color(0xFFD32F2F), Color(0xFFE57373)),
+    FileKind.DOCUMENT to KindHue(Color(0xFF1565C0), Color(0xFF90CAF9)),
+    FileKind.SPREADSHEET to KindHue(Color(0xFF2E7D32), Color(0xFF81C784)),
+    FileKind.PRESENTATION to KindHue(Color(0xFFEF6C00), Color(0xFFFFB74D)),
+    FileKind.ARCHIVE to KindHue(Color(0xFF6D4C41), Color(0xFFBCAAA4)),
+    FileKind.APK to KindHue(Color(0xFF558B2F), Color(0xFFAED581)),
 )
+
+private val HUE_TONES: Map<Boolean, (KindHue) -> Color> = mapOf(false to { it.light }, true to { it.dark })
 
 val PLACE_ICONS: Map<PlaceKind, ImageVector> = mapOf(
     PlaceKind.RECENT to Icons.Filled.History,
@@ -111,7 +117,7 @@ fun placeIcon(place: Place): ImageVector = PLACE_ICONS[place.kind] ?: volumeIcon
 
 @Composable
 fun FileIcon(entry: FileEntry, size: Dp, modifier: Modifier = Modifier) {
-    val tint = KIND_COLORS[entry.kind] ?: MaterialTheme.colorScheme.primary.takeIf { entry.isDirectory }
+    val tint = KIND_COLORS[entry.kind]?.let(HUE_TONES.getValue(isSystemInDarkTheme())) ?: MaterialTheme.colorScheme.primary.takeIf { entry.isDirectory }
         ?: MaterialTheme.colorScheme.onSurfaceVariant
     Icon(KIND_ICONS.getValue(entry.kind), contentDescription = null, tint = tint, modifier = modifier.size(size))
 }
