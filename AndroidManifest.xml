@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Files: the file manager of LineageOS for PCs. One main window (folders other apps send arrive as
-     tabs), more windows with Ctrl+N. DocumentsUI stays the system file picker. -->
+<!-- Files: the file manager of LineageOS for PCs. The launcher's window restores the last tabs; more windows
+     come from "New window" (taskbar and window menu) and Ctrl+N, each with its own tabs. DocumentsUI stays the
+     system file picker. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.lineageos.pcfiles">
 
@@ -39,7 +40,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="standard"
+            android:documentLaunchMode="intoExisting"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
             <layout
@@ -47,6 +49,9 @@
                 android:defaultHeight="720dp"
                 android:minWidth="480dp"
                 android:minHeight="360dp" />
+            <property
+                android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI"
+                android:value="true" />
             <!-- The launcher's and the taskbar's Files (category APP_FILES). -->
             <intent-filter android:priority="10">
                 <action android:name="android.intent.action.MAIN" />

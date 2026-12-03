@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 import org.lineageos.pcfiles.core.ExternalStorageDocs
 import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.Paths
@@ -19,16 +20,19 @@ import org.lineageos.pcfiles.ui.FilesScreen
 import org.lineageos.pcfiles.ui.FilesTheme
 
 /**
- * The main window (one task; folders other apps send arrive as new tabs). Ctrl+N opens more windows
- * as [NewWindowActivity], which keep no session.
+ * A window (its own task): the launcher's and other apps' intents, and the system's "New window". Only the
+ * first window of the process restores and saves the session; every window has its own tabs and view model.
+ * Ctrl+N opens [NewWindowActivity], which keeps no session.
  */
 open class MainActivity : ComponentActivity() {
-    protected open val isMainWindow = true
+    protected open val canOwnSession = true
+    private var isMainWindow = false
     private lateinit var viewModel: FilesViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewModel = ViewModelProvider(this)[FilesViewModel::class.java]
+        isMainWindow = claimSession()
         viewModel.isMainWindow = isMainWindow
         val locations = if (savedInstanceState == null) route(intent) else emptyList()
         viewModel.start(locations, restoreSession = isMainWindow)
@@ -39,6 +43,14 @@ open class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isMainWindow) sessionOwner.compareAndSet(this, null)
+    }
+
+    /** True for the one window that keeps the saved tabs; the next window takes over when it closes. */
+    private fun claimSession(): Boolean = canOwnSession && (sessionOwner.get() === this || sessionOwner.compareAndSet(null, this))
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -105,6 +117,8 @@ open class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private val sessionOwner = AtomicReference<MainActivity?>()
+
         const val EXTRA_PATH = "org.lineageos.pcfiles.extra.PATH"
         /** With [EXTRA_PATH]: the name of the item to select there (the desktop's "Show in Files"). */
         const val EXTRA_SELECT = "org.lineageos.pcfiles.extra.SELECT"
@@ -132,7 +146,7 @@ open class MainActivity : ComponentActivity() {
     }
 }
 
-/** Another window: same app, its own tabs, no saved session. */
+/** Ctrl+N window: same app, its own tabs, no saved session. */
 class NewWindowActivity : MainActivity() {
-    override val isMainWindow = false
+    override val canOwnSession = false
 }

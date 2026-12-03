@@ -28,9 +28,11 @@ Two tabs: Ctrl+T opens one, the plus button too.
 
 ## What it does
 
-- **Window**: sidebar, header bar, tabs and the folder view. One main window (`singleTask`): folders other apps
-  send arrive as tabs and the tabs come back on the next start. Ctrl+N opens more windows (`NewWindowActivity`,
-  no saved session). The window opens at 1100x720 dp in desktop mode.
+- **Window**: sidebar, header bar, tabs and the folder view. Any number of windows: "New window" in the
+  taskbar and the window menu opens another one (`PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI`), Ctrl+N too
+  (`NewWindowActivity`). Each window has its own tabs and history; only the first one of the process restores
+  and saves the tabs of the last session. A folder another app asks for opens in the window that shows it
+  (`documentLaunchMode="intoExisting"`), or in a new window. The window opens at 1100x720 dp in desktop mode.
 - **Tabs**: Ctrl+T (opens the current folder), Ctrl+W (the last tab closes the window), Ctrl+Shift+T reopens the
   last closed tab, Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown / Ctrl+PageUp, Alt+1..8 and Alt+9 (last). The tab
   bar shows from two tabs on; drag a tab to reorder it, middle click closes it, right click has New tab, Reopen,
