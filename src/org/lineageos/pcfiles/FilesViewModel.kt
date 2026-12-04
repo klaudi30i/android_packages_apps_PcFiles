@@ -37,6 +37,7 @@ import org.lineageos.pcfiles.core.FilesCommand
 import org.lineageos.pcfiles.core.FolderSearch
 import org.lineageos.pcfiles.core.FolderTab
 import org.lineageos.pcfiles.core.FolderTabs
+import org.lineageos.pcfiles.core.LinuxPaths
 import org.lineageos.pcfiles.core.GridNavigation
 import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.LocationInput
@@ -124,6 +125,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         FilesCommand.NEXT_TAB to { selectTabs(tabs.selectNext()) },
         FilesCommand.PREVIOUS_TAB to { selectTabs(tabs.selectPrevious()) },
         FilesCommand.NEW_WINDOW to { newWindow(currentFolder) },
+        FilesCommand.MOVE_TAB_TO_WINDOW to { currentTab?.let { detachTab(it.id) } },
         FilesCommand.BACK to ::goBack,
         FilesCommand.FORWARD to ::goForward,
         FilesCommand.UP to ::goUp,
@@ -134,6 +136,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         FilesCommand.COPY to { copySelection(ClipMode.COPY) },
         FilesCommand.CUT to { copySelection(ClipMode.CUT) },
         FilesCommand.PASTE to { paste(currentFolder) },
+        FilesCommand.COPY_PATH to { copyPaths(currentPane?.selectedEntries.orEmpty().map { it.path }) },
         FilesCommand.SELECT_ALL to ::selectAll,
         FilesCommand.RENAME to ::requestRename,
         FilesCommand.NEW_FOLDER to ::requestNewFolder,
@@ -248,7 +251,21 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         saveSession()
     }
 
-    fun newWindow(path: String?) = activityActions.trySend { activity -> MainActivity.openWindow(activity, path) }
+    fun newWindow(path: String?) = openWindowAt(path?.let { Location.Folder(it) })
+
+    private fun openWindowAt(location: Location?) =
+        activityActions.trySend { activity -> MainActivity.openWindow(activity, location) }
+
+    /**
+     * Moves a tab into a window of its own (dragged off the tab bar, or "Move tab to new window"). The last
+     * tab of a window stays: it already is a window.
+     */
+    fun detachTab(id: Long) {
+        if (tabs.tabs.size < 2) return
+        val tab = tabs.tabs.firstOrNull { it.id == id } ?: return
+        openWindowAt(tab.location)
+        closeTab(id)
+    }
 
     private fun saveSession() {
         if (isMainWindow && tabs.tabs.isNotEmpty()) services.settings.session = TabSession.encode(tabs)
@@ -563,6 +580,14 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun copyEntries(entries: List<FileEntry>, mode: ClipMode) {
         if (entries.isEmpty()) return
         setClipboard(FileClipboard(mode, entries.map { it.path }))
+    }
+
+    /** Puts [paths] on the clipboard as text, as the Linux containers see them. */
+    fun copyPaths(paths: List<String>) {
+        if (paths.isEmpty()) return
+        services.clipboard.value = null
+        services.systemClipboard.publishText(LinuxPaths.ofAll(paths, roots))
+        messages.trySend(UiMessage(plural = R.plurals.message_path_copied, quantity = paths.size))
     }
 
     fun canPaste(): Boolean = services.clipboard.value != null && currentFolder != null

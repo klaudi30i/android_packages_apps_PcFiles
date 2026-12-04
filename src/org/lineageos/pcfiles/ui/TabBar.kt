@@ -2,9 +2,7 @@ package org.lineageos.pcfiles.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -42,11 +40,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.lineageos.pcfiles.FilesViewModel
 import org.lineageos.pcfiles.MenuTarget
@@ -58,9 +59,20 @@ import org.lineageos.pcfiles.core.folderPath
 
 private val TAB_SHAPE = RoundedCornerShape(10.dp)
 
+/** Dragged this far off the bar (up or down) and let go, a tab leaves for a window of its own. */
+private val DETACH_DISTANCE = 56.dp
+
+/** What letting go of a tab does, by (dragged off the bar, moved over other tabs). */
+private val TAB_DROPS: Map<Pair<Boolean, Boolean>, (FilesViewModel, Long, Int) -> Unit> = mapOf(
+    (true to true) to { vm, id, _ -> vm.detachTab(id) },
+    (true to false) to { vm, id, _ -> vm.detachTab(id) },
+    (false to true) to { vm, id, to -> vm.moveTab(id, to) },
+    (false to false) to { _, _, _ -> },
+)
+
 private val TAB_ICONS: Map<Location, ImageVector> = mapOf(Location.Recent to Icons.Filled.History, Location.Trash to Icons.Filled.Delete)
 
-/** The tabs, shown from two tabs on (as in GNOME Files). */
+/** The tabs, shown from two tabs on (as in GNOME Files). Drag a tab off the bar to move it to a new window. */
 @Composable
 fun TabBar(vm: FilesViewModel) {
     val tabs = vm.tabs.tabs
@@ -83,17 +95,18 @@ private fun TabChip(vm: FilesViewModel, tab: FolderTab, index: Int, isSelected: 
     val isHovered by interaction.collectIsHoveredAsState()
     var isDropHover by remember { mutableStateOf(false) }
     var offset by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    val detachDistance = with(LocalDensity.current) { DETACH_DISTANCE.toPx() }
     var width by remember { mutableIntStateOf(1) }
     val colors = MaterialTheme.colorScheme
     val background = listOf(isSelected to colors.surfaceContainerHighest, isDropHover to colors.primaryContainer, isHovered to colors.surfaceContainerHigh)
         .firstOrNull { it.first }?.second ?: Color.Transparent
     val title = locationTitle(tab.location, roots)
-    val drag = rememberDraggableState { delta -> offset += delta }
     val folder = tab.location.folderPath
     Row(
         modifier.height(34.dp)
-            .zIndex(if (offset != 0f) 1f else 0f)
-            .graphicsLayer { translationX = offset }
+            .zIndex(if (offset != 0f || offsetY != 0f) 1f else 0f)
+            .graphicsLayer { translationX = offset; translationY = offsetY }
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
             .clip(TAB_SHAPE).background(background)
             .hoverable(interaction)
@@ -102,16 +115,27 @@ private fun TabChip(vm: FilesViewModel, tab: FolderTab, index: Int, isSelected: 
                 onSecondary = { position -> vm.openMenu(MenuTarget.Tab(tab.id), position) },
                 onMiddle = { vm.closeTab(tab.id) },
             )
-            .draggable(
-                drag,
-                Orientation.Horizontal,
-                onDragStarted = { vm.selectTab(tab.id) },
-                onDragStopped = {
-                    val steps = (offset / width).roundToInt()
-                    offset = 0f
-                    if (steps != 0) vm.moveTab(tab.id, index + steps)
-                },
-            )
+            .pointerInput(tab.id, index, detachDistance) {
+                detectDragGestures(
+                    onDragStart = { vm.selectTab(tab.id) },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        offset += amount.x
+                        offsetY += amount.y
+                    },
+                    onDragEnd = {
+                        val steps = (offset / width).roundToInt()
+                        val isOffBar = abs(offsetY) > detachDistance
+                        offset = 0f
+                        offsetY = 0f
+                        TAB_DROPS.getValue(isOffBar to (steps != 0))(vm, tab.id, index + steps)
+                    },
+                    onDragCancel = {
+                        offset = 0f
+                        offsetY = 0f
+                    },
+                )
+            }
             .fileDropTarget(enabled = folder != null, onHover = { isDropHover = it }, onLongHover = { vm.selectTab(tab.id) }) { uris ->
                 folder?.let { vm.drop(uris, it) }
             }

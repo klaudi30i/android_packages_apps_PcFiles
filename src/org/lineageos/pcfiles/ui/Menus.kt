@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Eject
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SelectAll
@@ -137,6 +138,7 @@ private fun itemEntries(vm: FilesViewModel, entries: List<FileEntry>): List<Menu
         null,
         MenuEntry(context.getString(R.string.action_cut), Icons.Filled.ContentCut, "Ctrl+X") { vm.copyEntries(entries, ClipMode.CUT) },
         MenuEntry(context.getString(R.string.action_copy), Icons.Filled.ContentCopy, "Ctrl+C") { vm.copyEntries(entries, ClipMode.COPY) },
+        MenuEntry(context.getString(R.string.action_copy_path), Icons.Filled.Link, "Ctrl+Shift+C") { vm.copyPaths(entries.map { it.path }) },
         singleFolder?.takeIf { vm.services.clipboard.value != null }?.let { folder ->
             MenuEntry(context.getString(R.string.action_paste_into), Icons.Filled.ContentPaste) { vm.paste(folder.path) }
         },
@@ -239,6 +241,7 @@ private fun folderEntries(vm: FilesViewModel, path: String): List<MenuEntry?> {
     return listOf(
         MenuEntry(context.getString(R.string.action_open_in_new_tab), Icons.Filled.Tab) { vm.openTab(Location.Folder(path)) },
         MenuEntry(context.getString(R.string.action_open_in_new_window), Icons.Filled.WebAsset) { vm.newWindow(path) },
+        MenuEntry(context.getString(R.string.action_copy_path), Icons.Filled.Link) { vm.copyPaths(listOf(path)) },
         MenuEntry(context.getString(R.string.action_paste_into), Icons.Filled.ContentPaste, enabled = vm.services.clipboard.value != null) {
             vm.paste(path)
         },
@@ -257,6 +260,9 @@ private fun tabEntries(vm: FilesViewModel, id: Long): List<MenuEntry?> {
         MenuEntry(context.getString(R.string.action_new_tab), Icons.Filled.Tab, "Ctrl+T") { vm.run(FilesCommand.NEW_TAB) },
         MenuEntry(context.getString(R.string.action_reopen_tab), shortcut = "Ctrl+Shift+T", enabled = vm.tabs.closed.isNotEmpty()) {
             vm.run(FilesCommand.REOPEN_TAB)
+        },
+        MenuEntry(context.getString(R.string.action_move_tab_to_window), Icons.Filled.WebAsset, enabled = vm.tabs.tabs.size > 1) {
+            vm.detachTab(id)
         },
         null,
         MenuEntry(context.getString(R.string.action_close_other_tabs), enabled = vm.tabs.tabs.size > 1) { vm.closeOtherTabs(id) },

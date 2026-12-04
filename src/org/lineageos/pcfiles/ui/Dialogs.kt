@@ -420,6 +420,7 @@ private val SHORTCUT_ROWS: List<Pair<String, Int>> = listOf(
     "Ctrl+L" to R.string.shortcut_location,
     "Ctrl+F" to R.string.action_search,
     "Ctrl+C" to R.string.action_copy,
+    "Ctrl+Shift+C" to R.string.action_copy_path,
     "Ctrl+X" to R.string.action_cut,
     "Ctrl+V" to R.string.action_paste,
     "Ctrl+A" to R.string.action_select_all,

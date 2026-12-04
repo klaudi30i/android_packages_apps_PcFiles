@@ -30,6 +30,12 @@ class SystemClipboard(private val context: Context, private val rootPaths: () ->
         runCatching { clip?.let { manager?.setPrimaryClip(buildClip(it)) } ?: manager?.clearPrimaryClip() }
     }
 
+    /** Plain text (a path) replaces whatever the clipboard held, files included, as text copied anywhere does. */
+    fun publishText(text: String) {
+        lastSeen = null
+        runCatching { manager?.setPrimaryClip(ClipData.newPlainText(TEXT_LABEL, text)) }
+    }
+
     /**
      * The clipboard to use once a window has the focus: the system clipboard's files when another app
      * changed it since this app looked, else [current]. Text copied elsewhere ends the files' turn.
@@ -67,6 +73,7 @@ class SystemClipboard(private val context: Context, private val rootPaths: () ->
         /** Keep in sync with Launcher3's DesktopClipboard. */
         const val EXTRA_CLIP_MODE = "org.lineageos.pcfiles.extra.CLIP_MODE"
         private const val CLIP_LABEL = "pcfiles"
+        private const val TEXT_LABEL = "path"
         private val MODE_NAMES = mapOf(ClipMode.COPY to "copy", ClipMode.CUT to "cut")
         private val MODES = MODE_NAMES.entries.associate { (mode, name) -> name to mode }
     }

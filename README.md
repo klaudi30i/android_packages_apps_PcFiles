@@ -35,8 +35,10 @@ Two tabs: Ctrl+T opens one, the plus button too.
   (`documentLaunchMode="intoExisting"`), or in a new window. The window opens at 1100x720 dp in desktop mode.
 - **Tabs**: Ctrl+T (opens the current folder), Ctrl+W (the last tab closes the window), Ctrl+Shift+T reopens the
   last closed tab, Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown / Ctrl+PageUp, Alt+1..8 and Alt+9 (last). The tab
-  bar shows from two tabs on; drag a tab to reorder it, middle click closes it, right click has New tab, Reopen,
-  Close other tabs, Close tab. Folders open in a new tab with Ctrl+Enter, the context menu or a middle click.
+  bar shows from two tabs on; drag a tab sideways to reorder it, or drag it up or down off the bar (about 56 dp)
+  and let go to move it to a window of its own (Android has no drag between two windows of an app, so merging a tab
+  back is done by opening its folder in a tab of the other window); middle click closes it, right click has New
+  tab, Reopen, Move tab to new window (the last tab of a window stays), Close other tabs, Close tab. Folders open in a new tab with Ctrl+Enter, the context menu or a middle click.
   Each tab has its own back and forward history.
 - **Sidebar**: Recent, Home, Documents, Downloads, Pictures, Music, Videos, Trash; then every mounted volume
   Android exposes (SD cards, USB drives, other partitions vold mounts), with a usage bar and an Eject button for
@@ -67,11 +69,17 @@ Two tabs: Ctrl+T opens one, the plus button too.
   "Apply to all". A move within a volume is a rename; otherwise files are copied to a hidden `.name.part` file
   that replaces the target only when complete, then the source is removed. Pasting into the same folder makes
   "name (copy).ext".
-- **Trash**: Delete moves to the trash of the item's volume (freedesktop.org layout: `.Trash/files` and
+- **Trash** (the same word everywhere: "Trash" for the place and "Move to trash" for the action, "Lixeira" and "Mover para a lixeira" in Portuguese; the desktop's menus use it too): Delete moves to the trash of the item's volume (freedesktop.org layout: `.Trash/files` and
   `.Trash/info/*.trashinfo` at the volume root, so trashing is a rename). The Trash place lists every volume's
   trash with where each item came from and when; Restore (the folders on the way are made again, a taken name gets
   a number), Delete permanently, Empty trash. Items that cannot go to the trash (a read-only volume) can be
   deleted permanently instead.
+- **Copy as path**: "Copy as path" in the menu of files and folders (and of a path bar folder), Ctrl+Shift+C, puts
+  the paths on the clipboard as text, one per line, as the Linux containers (PcTerminal) see them, so they paste
+  into a shell or a file dialog there: the user's storage is the container's home, so
+  `/storage/emulated/10/Download/a.txt` is copied as `~/Download/a.txt`; a volume vold mounts (SD card, USB drive)
+  as `/media/<uuid>/...`; a path the containers do not see (a partition Disks mounts) as Android names it. Paths
+  are copied as they are, without quotes. It replaces the files Copy and Cut put on the clipboard (`core/LinuxPaths`).
 - **More operations**: Shift+Delete deletes permanently after a confirmation; F2 renames (the name without its
   extension is selected first); Ctrl+Shift+N new folder; Compress to zip; Extract here (one top folder comes out
   as it is, several items go into a folder named after the archive; entries pointing outside are refused);
@@ -118,6 +126,11 @@ dragged, only under the user's volumes, through URI grants.
   tells the path (the desktop's folders, the media store's) opens that folder; folders of other document
   providers are passed on to DocumentsUI. `org.lineageos.pcfiles.extra.PATH` opens a folder and
   `org.lineageos.pcfiles.extra.SELECT` selects an item in it (the desktop's "Show in Files").
+- `TrashActivity` is an alias of `MainActivity` named "Trash" with its own icon (`ic_trash`), the entry the
+  desktop's Trash icon starts (Launcher3 places it once, see its README): the window opens on the Trash place,
+  and `org.lineageos.pcfiles.extra.EMPTY_TRASH` (boolean) also asks to empty it, with the usual confirmation.
+  `org.lineageos.pcfiles.extra.PLACE` (`recent` or `trash`) opens a place that is not a folder, which is how a
+  tab moves to a new window.
 - The sidebar lists Desktop, the folder whose files the desktop (Launcher3 of LineageOS for PCs) shows.
 - `etc/pcfiles-sysconfig.xml` (`system_ext/etc/sysconfig`) disables DocumentsUI's `.LauncherActivity` alias with
   `<component-override>`, so there is one "Files" in All Apps.

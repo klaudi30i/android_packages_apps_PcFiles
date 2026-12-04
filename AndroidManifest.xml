@@ -84,6 +84,20 @@
             </intent-filter>
         </activity>
 
+        <!-- The desktop's Trash icon (Launcher3 puts it there): the same window, opened on the trash. MainActivity
+             tells it by the alias name; EXTRA_EMPTY_TRASH also asks to empty it. -->
+        <activity-alias
+            android:name=".TrashActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="@string/place_trash"
+            android:icon="@mipmap/ic_trash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".NewWindowActivity"
             android:exported="false"

@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.lineageos.pcfiles.core.ExternalStorageDocs
 import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.Paths
+import org.lineageos.pcfiles.core.folderPath
 import org.lineageos.pcfiles.core.StorageRoots
 import org.lineageos.pcfiles.ui.FilesScreen
 import org.lineageos.pcfiles.ui.FilesTheme
@@ -37,6 +38,7 @@ open class MainActivity : ComponentActivity() {
         val locations = if (savedInstanceState == null) route(intent) else emptyList()
         viewModel.start(locations, restoreSession = isMainWindow)
         if (savedInstanceState == null) revealAsked(intent)
+        if (savedInstanceState == null) askEmptyTrash(intent)
         setContent {
             FilesTheme {
                 FilesScreen(viewModel)
@@ -56,11 +58,17 @@ open class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         route(intent).forEach { viewModel.openTab(it) }
         revealAsked(intent)
+        askEmptyTrash(intent)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) viewModel.syncClipboard()
+    }
+
+    /** The desktop's Trash menu: shows the trash and asks to empty it. */
+    private fun askEmptyTrash(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_EMPTY_TRASH, false)) viewModel.requestEmptyTrash()
     }
 
     /** The item an intent asks to show selected: EXTRA_SELECT in EXTRA_PATH, or a file a URI names. */
@@ -82,6 +90,8 @@ open class MainActivity : ComponentActivity() {
     /** The folders an intent asks for; folders of other document providers go on to DocumentsUI. */
     private fun route(intent: Intent): List<Location> {
         intent.getStringExtra(EXTRA_PATH)?.let { return listOf(Location.Folder(it)) }
+        intent.getStringExtra(EXTRA_PLACE)?.let { return listOfNotNull(PLACES[it]) }
+        if (intent.component?.className == TRASH_ALIAS) return listOf(Location.Trash)
         val routes: Map<String, (Intent) -> List<Location>> = mapOf(
             Intent.ACTION_VIEW to ::routeView,
             ACTION_VIEW_DOWNLOADS to { _ -> listOfNotNull(homeFolder("Download")) },
@@ -122,13 +132,22 @@ open class MainActivity : ComponentActivity() {
         const val EXTRA_PATH = "org.lineageos.pcfiles.extra.PATH"
         /** With [EXTRA_PATH]: the name of the item to select there (the desktop's "Show in Files"). */
         const val EXTRA_SELECT = "org.lineageos.pcfiles.extra.SELECT"
+        /** For a place that is not a folder: [PLACES]' "recent" or "trash" (a tab moved to a new window). */
+        const val EXTRA_PLACE = "org.lineageos.pcfiles.extra.PLACE"
+        /** With the Trash entry point: asks to empty the trash (the desktop's Trash menu). */
+        const val EXTRA_EMPTY_TRASH = "org.lineageos.pcfiles.extra.EMPTY_TRASH"
+        /** The launcher entry of the desktop's Trash icon (an alias of this activity, see the manifest). */
+        private const val TRASH_ALIAS = "org.lineageos.pcfiles.TrashActivity"
+        private val PLACES: Map<String, Location> = mapOf("recent" to Location.Recent, "trash" to Location.Trash)
+        private val PLACE_NAMES: Map<Location, String> = PLACES.entries.associate { (name, place) -> place to name }
         private const val ACTION_VIEW_DOWNLOADS = "android.intent.action.VIEW_DOWNLOADS"
         private const val DOCUMENTS_UI = "com.android.documentsui"
 
-        fun openWindow(activity: Activity, path: String?) {
+        fun openWindow(activity: Activity, location: Location?) {
             val intent = Intent(activity, NewWindowActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
-            path?.let { intent.putExtra(EXTRA_PATH, it) }
+            location?.folderPath?.let { intent.putExtra(EXTRA_PATH, it) }
+            location?.let { PLACE_NAMES[it] }?.let { intent.putExtra(EXTRA_PLACE, it) }
             activity.startActivity(intent)
         }
     }

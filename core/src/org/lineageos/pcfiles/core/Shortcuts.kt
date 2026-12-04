@@ -1,10 +1,10 @@
 package org.lineageos.pcfiles.core
 
 enum class FilesCommand(val tabPosition: Int? = null) {
-    NEW_TAB, CLOSE_TAB, REOPEN_TAB, NEXT_TAB, PREVIOUS_TAB, NEW_WINDOW,
+    NEW_TAB, CLOSE_TAB, REOPEN_TAB, NEXT_TAB, PREVIOUS_TAB, NEW_WINDOW, MOVE_TAB_TO_WINDOW,
     TAB_1(0), TAB_2(1), TAB_3(2), TAB_4(3), TAB_5(4), TAB_6(5), TAB_7(6), TAB_8(7), TAB_9(8),
     BACK, FORWARD, UP, HOME, LOCATION, SEARCH, RELOAD,
-    COPY, CUT, PASTE, SELECT_ALL, RENAME, NEW_FOLDER, TRASH, DELETE_FOREVER, PROPERTIES, OPEN, OPEN_IN_NEW_TAB,
+    COPY, COPY_PATH, CUT, PASTE, SELECT_ALL, RENAME, NEW_FOLDER, TRASH, DELETE_FOREVER, PROPERTIES, OPEN, OPEN_IN_NEW_TAB,
     UNDO, BOOKMARK,
     SHOW_HIDDEN, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, LIST_VIEW, GRID_VIEW, TOGGLE_SIDEBAR, ESCAPE,
 }
@@ -37,6 +37,7 @@ object Shortcuts {
         KeyChord("F5") to FilesCommand.RELOAD,
         KeyChord("R", ctrl = true) to FilesCommand.RELOAD,
         KeyChord("C", ctrl = true) to FilesCommand.COPY,
+        KeyChord("C", ctrl = true, shift = true) to FilesCommand.COPY_PATH,
         KeyChord("X", ctrl = true) to FilesCommand.CUT,
         KeyChord("V", ctrl = true) to FilesCommand.PASTE,
         KeyChord("A", ctrl = true) to FilesCommand.SELECT_ALL,
@@ -68,7 +69,7 @@ object Shortcuts {
 
     /** Commands whose keys belong to the text field while typing (copy, paste, undo and Enter there). */
     private val EDITING = setOf(
-        FilesCommand.COPY, FilesCommand.CUT, FilesCommand.PASTE, FilesCommand.SELECT_ALL, FilesCommand.UNDO,
+        FilesCommand.COPY, FilesCommand.COPY_PATH, FilesCommand.CUT, FilesCommand.PASTE, FilesCommand.SELECT_ALL, FilesCommand.UNDO,
         FilesCommand.OPEN, FilesCommand.OPEN_IN_NEW_TAB,
     )
 

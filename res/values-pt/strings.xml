@@ -53,6 +53,7 @@
     <string name="action_new_tab">Nova aba</string>
     <string name="action_close_tab">Fechar aba</string>
     <string name="action_close_other_tabs">Fechar as outras abas</string>
+    <string name="action_move_tab_to_window">Mover aba para nova janela</string>
     <string name="action_reopen_tab">Reabrir aba fechada</string>
     <string name="action_new_window">Nova janela</string>
     <string name="action_new_folder">Nova pasta…</string>
@@ -63,6 +64,7 @@
     <string name="action_open_in_new_window">Abrir em nova janela</string>
     <string name="action_cut">Recortar</string>
     <string name="action_copy">Copiar</string>
+    <string name="action_copy_path">Copiar como caminho</string>
     <string name="action_paste">Colar</string>
     <string name="action_paste_into">Colar na pasta</string>
     <string name="action_rename">Renomear…</string>
@@ -206,6 +208,10 @@
     <string name="message_ejected">“%1$s” pode ser removido.</string>
     <string name="message_unmounted">“%1$s” foi desmontado.</string>
     <string name="message_eject_failed">Não foi possível ejetar “%1$s”.</string>
+    <plurals name="message_path_copied">
+        <item quantity="one">%1$d caminho copiado.</item>
+        <item quantity="other">%1$d caminhos copiados.</item>
+    </plurals>
     <plurals name="message_job_errors">
         <item quantity="one">%1$d item falhou.</item>
         <item quantity="other">%1$d itens falharam.</item>
