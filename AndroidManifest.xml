@@ -5,6 +5,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.lineageos.pcfiles">
 
+    <!-- Who may ask the app to move items to the Trash (the desktop's Trash icon): the platform's own apps. -->
+    <permission
+        android:name="org.lineageos.pcfiles.permission.TRASH_ITEMS"
+        android:protectionLevel="signature" />
+
     <!-- Browse and change every folder of the user's volumes with java.io. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- Platform signed: switches its own all files access on (AppOpsManager.setMode). -->
@@ -112,6 +117,17 @@
                 android:minWidth="480dp"
                 android:minHeight="360dp" />
         </activity>
+
+        <!-- Items dropped on the desktop's Trash icon: the launcher starts it with the dropped URIs as the
+             intent's ClipData (action ACTION_TRASH) and it moves them to the Trash, like Move to Trash. -->
+        <service
+            android:name=".TrashService"
+            android:exported="true"
+            android:permission="org.lineageos.pcfiles.permission.TRASH_ITEMS">
+            <intent-filter>
+                <action android:name="org.lineageos.pcfiles.action.TRASH" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".JobService"

@@ -677,11 +677,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         trash(uris.mapNotNull(::pathOfDropped))
     }
 
-    private fun pathOfDropped(uri: Uri): String? {
-        val rootPaths = services.rootPaths()
-        return FileShareProvider.pathOf(uri, rootPaths)
-            ?: ContentPaths.read(getApplication<Application>().contentResolver, uri, rootPaths)
-    }
+    private fun pathOfDropped(uri: Uri): String? = services.pathOfUri(uri)
 
     // Trash and delete.
 

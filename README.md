@@ -131,6 +131,9 @@ dragged, only under the user's volumes, through URI grants.
   and `org.lineageos.pcfiles.extra.EMPTY_TRASH` (boolean) also asks to empty it, with the usual confirmation.
   `org.lineageos.pcfiles.extra.PLACE` (`recent` or `trash`) opens a place that is not a folder, which is how a
   tab moves to a new window.
+- `TrashService` (action `org.lineageos.pcfiles.action.TRASH`, protected by the signature permission
+  `org.lineageos.pcfiles.permission.TRASH_ITEMS`) moves the URIs in the intent's ClipData to the Trash, like Move
+  to Trash, without opening a window. It is what the desktop's Trash icon calls when files are dropped on it.
 - The sidebar lists Desktop, the folder whose files the desktop (Launcher3 of LineageOS for PCs) shows.
 - `etc/pcfiles-sysconfig.xml` (`system_ext/etc/sysconfig`) disables DocumentsUI's `.LauncherActivity` alias with
   `<component-override>`, so there is one "Files" in All Apps.

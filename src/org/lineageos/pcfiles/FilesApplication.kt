@@ -2,6 +2,7 @@ package org.lineageos.pcfiles
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,4 +47,10 @@ class FilesServices(val app: Application) {
     fun trashCans(): TrashCans = TrashCans(roots.value.map { it.path }, ZoneId.systemDefault(), System::currentTimeMillis)
 
     fun rootPaths(): List<String> = roots.value.map { it.path }
+
+    /** The path a dropped or shared URI names: ours, or another app's (the desktop's, the media store's). */
+    fun pathOfUri(uri: Uri): String? {
+        val rootPaths = rootPaths()
+        return FileShareProvider.pathOf(uri, rootPaths) ?: ContentPaths.read(app.contentResolver, uri, rootPaths)
+    }
 }
