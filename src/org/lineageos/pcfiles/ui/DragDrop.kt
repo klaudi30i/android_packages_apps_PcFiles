@@ -41,7 +41,8 @@ const val TAB_MIME = "application/x-pcfiles-tab"
  */
 fun startTabDrag(view: View, location: Location, label: String, colors: DragColors, owner: Any) {
     val clip = ClipData(ClipDescription(DRAG_LABEL, arrayOf(TAB_MIME)), ClipData.Item(TabSession.encodeLocation(location)))
-    view.startDragAndDrop(clip, FileDragShadow(view, label, colors), owner, View.DRAG_FLAG_GLOBAL)
+    // Not DRAG_FLAG_GLOBAL: windows of the same app get the drag anyway, and other apps (the desktop) must not take it.
+    view.startDragAndDrop(clip, FileDragShadow(view, label, colors), owner, 0)
 }
 
 /** What a window does with tabs dropped on it, and with its own tab when the drag ends. */

@@ -14,6 +14,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -271,20 +272,31 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         override fun onOwnTabDragEnded(isTaken: Boolean) = this@FilesViewModel.onOwnTabDragEnded(isTaken)
     }
 
+    private var dragSerial = 0L
+
     fun startTabDrag(id: Long) {
         draggedTabId = id
         isOwnTabTaken = false
+        dragSerial = TAB_DRAGS.incrementAndGet()
     }
 
     fun onTabDropped(location: Location, isOwn: Boolean) {
-        if (isOwn) isOwnTabTaken = true else openTab(location)
+        if (isOwn) return run { isOwnTabTaken = true }
+        // The windows of the app share this process: this is how the source learns that a window took its tab.
+        TAKEN_TAB_DRAG.set(TAB_DRAGS.get())
+        openTab(location)
     }
 
+    /**
+     * The drag of this window's tab ended. Dropped on its own window: nothing changes. Taken by another Files
+     * window: the tab closes here. Taken by nobody (the desktop, another app): it opens in a window of its own.
+     */
     fun onOwnTabDragEnded(isTaken: Boolean) {
         val id = draggedTabId.also { draggedTabId = -1L }
-        if (id < 0 || tabs.tabs.none { it.id == id }) return
-        if (isTaken && !isOwnTabTaken) return closeTab(id)
-        if (!isTaken) detachTab(id)
+        if (id < 0 || tabs.tabs.none { it.id == id } || isOwnTabTaken) return
+        val isTakenByFiles = isTaken && TAKEN_TAB_DRAG.get() == dragSerial
+        if (isTakenByFiles) return closeTab(id)
+        detachTab(id)
     }
 
     fun detachTab(id: Long) {
@@ -863,6 +875,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         val WINDOW_IDS = AtomicInteger()
+        val TAB_DRAGS = AtomicLong()
+        val TAKEN_TAB_DRAG = AtomicLong(-1L)
         const val RELOAD_DELAY_MILLIS = 300L
         const val SEARCH_DELAY_MILLIS = 150L
         const val FLUSH_MILLIS = 250L
