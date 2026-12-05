@@ -119,7 +119,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private val commands: Map<FilesCommand, () -> Unit> = mapOf<FilesCommand, () -> Unit>(
-        FilesCommand.NEW_TAB to { openTab(currentTab?.location ?: Location.Folder(home)) },
+        // A new tab starts at Home, as in Windows Explorer and browsers
+        FilesCommand.NEW_TAB to { openTab(Location.Folder(home)) },
         FilesCommand.CLOSE_TAB to { currentTab?.let { closeTab(it.id) } },
         FilesCommand.REOPEN_TAB to ::reopenTab,
         FilesCommand.NEXT_TAB to { selectTabs(tabs.selectNext()) },
@@ -260,6 +261,32 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
      * Moves a tab into a window of its own (dragged off the tab bar, or "Move tab to new window"). The last
      * tab of a window stays: it already is a window.
      */
+    /** A tab dragged off the bar: any window takes it, and if none does it gets a window of its own. */
+    private var isOwnTabTaken = false
+    private var draggedTabId = -1L
+
+    val tabDrops = object : org.lineageos.pcfiles.ui.TabDragHandler {
+        override fun onTabDropped(location: Location, isOwn: Boolean) = this@FilesViewModel.onTabDropped(location, isOwn)
+
+        override fun onOwnTabDragEnded(isTaken: Boolean) = this@FilesViewModel.onOwnTabDragEnded(isTaken)
+    }
+
+    fun startTabDrag(id: Long) {
+        draggedTabId = id
+        isOwnTabTaken = false
+    }
+
+    fun onTabDropped(location: Location, isOwn: Boolean) {
+        if (isOwn) isOwnTabTaken = true else openTab(location)
+    }
+
+    fun onOwnTabDragEnded(isTaken: Boolean) {
+        val id = draggedTabId.also { draggedTabId = -1L }
+        if (id < 0 || tabs.tabs.none { it.id == id }) return
+        if (isTaken && !isOwnTabTaken) return closeTab(id)
+        if (!isTaken) detachTab(id)
+    }
+
     fun detachTab(id: Long) {
         if (tabs.tabs.size < 2) return
         val tab = tabs.tabs.firstOrNull { it.id == id } ?: return

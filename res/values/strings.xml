@@ -75,12 +75,12 @@
     <string name="action_add_bookmark">Add to bookmarks</string>
     <string name="action_remove_bookmark">Remove from bookmarks</string>
     <string name="action_rename_bookmark">Rename bookmark…</string>
-    <string name="action_trash">Move to trash</string>
+    <string name="action_trash">Move to Trash</string>
     <string name="action_delete_forever">Delete permanently…</string>
     <string name="action_delete">Delete</string>
     <string name="action_restore">Restore</string>
-    <string name="action_empty_trash">Empty trash…</string>
-    <string name="action_empty_trash_short">Empty trash</string>
+    <string name="action_empty_trash">Empty Trash…</string>
+    <string name="action_empty_trash_short">Empty Trash</string>
     <string name="action_properties">Properties</string>
     <string name="action_select_all">Select all</string>
     <string name="action_show_hidden">Show hidden files</string>
@@ -156,10 +156,10 @@
         <item quantity="other">Delete %1$d items permanently?</item>
     </plurals>
     <string name="dialog_delete_text">This cannot be undone.</string>
-    <string name="dialog_empty_trash">Empty the trash?</string>
+    <string name="dialog_empty_trash">Empty Trash?</string>
     <plurals name="dialog_trash_failed">
-        <item quantity="one">%1$d item cannot go to the trash</item>
-        <item quantity="other">%1$d items cannot go to the trash</item>
+        <item quantity="one">%1$d item cannot go to Trash</item>
+        <item quantity="other">%1$d items cannot go to Trash</item>
     </plurals>
     <string name="dialog_trash_failed_text">Delete permanently instead?</string>
 
@@ -234,8 +234,8 @@
         <item quantity="other">Moving %1$d items to “%2$s”</item>
     </plurals>
     <plurals name="job_trash">
-        <item quantity="one">Moving %1$d item to the trash</item>
-        <item quantity="other">Moving %1$d items to the trash</item>
+        <item quantity="one">Moving %1$d item to Trash</item>
+        <item quantity="other">Moving %1$d items to Trash</item>
     </plurals>
     <plurals name="job_delete">
         <item quantity="one">Deleting %1$d item</item>
@@ -246,8 +246,8 @@
         <item quantity="other">Restoring %1$d items</item>
     </plurals>
     <plurals name="job_empty_trash">
-        <item quantity="one">Emptying the trash</item>
-        <item quantity="other">Emptying the trash</item>
+        <item quantity="one">Emptying Trash</item>
+        <item quantity="other">Emptying Trash</item>
     </plurals>
     <plurals name="job_compress">
         <item quantity="one">Compressing %1$d item into “%2$s”</item>

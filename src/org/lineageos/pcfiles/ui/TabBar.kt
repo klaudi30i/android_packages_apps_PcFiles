@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,7 +43,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +60,9 @@ import org.lineageos.pcfiles.core.FolderTab
 import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.folderPath
 
-private val TAB_SHAPE = RoundedCornerShape(10.dp)
+private val TAB_SHAPE = RoundedCornerShape(12.dp)
+
+private val TAB_MAX_WIDTH = 220.dp
 
 /** Dragged this far off the bar (up or down) and let go, a tab leaves for a window of its own. */
 private val DETACH_DISTANCE = 56.dp
@@ -72,18 +77,18 @@ private val TAB_DROPS: Map<Pair<Boolean, Boolean>, (FilesViewModel, Long, Int) -
 
 private val TAB_ICONS: Map<Location, ImageVector> = mapOf(Location.Recent to Icons.Filled.History, Location.Trash to Icons.Filled.Delete)
 
-/** The tabs, shown from two tabs on (as in GNOME Files). Drag a tab off the bar to move it to a new window. */
+/** The tab strip, always on top like a browser's, with the "+" after the last tab. Drag a tab off the bar to move it to a new window. */
 @Composable
 fun TabBar(vm: FilesViewModel) {
     val tabs = vm.tabs.tabs
-    if (tabs.size < 2) return
-    Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (tabs.isEmpty()) return
+    Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 8.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         tabs.forEachIndexed { index, tab ->
-            TabChip(vm, tab, index, tab.id == vm.tabs.selectedId, Modifier.weight(1f))
+            TabChip(vm, tab, index, tab.id == vm.tabs.selectedId, Modifier.weight(1f, fill = false).widthIn(max = TAB_MAX_WIDTH))
             Spacer(Modifier.width(4.dp))
         }
-        IconButton(onClick = { vm.run(FilesCommand.NEW_TAB) }, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_new_tab))
+        IconButton(onClick = { vm.run(FilesCommand.NEW_TAB) }, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_new_tab), modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -98,13 +103,14 @@ private fun TabChip(vm: FilesViewModel, tab: FolderTab, index: Int, isSelected: 
     var offsetY by remember { mutableFloatStateOf(0f) }
     val detachDistance = with(LocalDensity.current) { DETACH_DISTANCE.toPx() }
     var width by remember { mutableIntStateOf(1) }
+    val androidView = LocalView.current
     val colors = MaterialTheme.colorScheme
     val background = listOf(isSelected to colors.surfaceContainerHighest, isDropHover to colors.primaryContainer, isHovered to colors.surfaceContainerHigh)
         .firstOrNull { it.first }?.second ?: Color.Transparent
     val title = locationTitle(tab.location, roots)
     val folder = tab.location.folderPath
     Row(
-        modifier.height(34.dp)
+        modifier.height(36.dp).widthIn(min = 96.dp)
             .zIndex(if (offset != 0f || offsetY != 0f) 1f else 0f)
             .graphicsLayer { translationX = offset; translationY = offsetY }
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
@@ -122,6 +128,12 @@ private fun TabChip(vm: FilesViewModel, tab: FolderTab, index: Int, isSelected: 
                         change.consume()
                         offset += amount.x
                         offsetY += amount.y
+                        if (abs(offsetY) > detachDistance) {
+                            offset = 0f
+                            offsetY = 0f
+                            vm.startTabDrag(tab.id)
+                            startTabDrag(androidView, tab.location, title, DragColors(colors.primaryContainer.toArgb(), colors.onPrimaryContainer.toArgb()), vm)
+                        }
                     },
                     onDragEnd = {
                         val steps = (offset / width).roundToInt()
@@ -142,13 +154,19 @@ private fun TabChip(vm: FilesViewModel, tab: FolderTab, index: Int, isSelected: 
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(TAB_ICONS[tab.location] ?: Icons.Filled.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
+        Icon(
+            TAB_ICONS[tab.location] ?: Icons.Filled.Folder,
+            contentDescription = null,
+            tint = if (isSelected) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
         Spacer(Modifier.width(8.dp))
         Text(
             title,
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         Box(Modifier.alpha(if (isHovered || isSelected) 1f else 0f)) {

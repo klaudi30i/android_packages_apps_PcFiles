@@ -1,6 +1,8 @@
 package org.lineageos.pcfiles.ui
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -71,18 +74,16 @@ fun EmptyState(vm: FilesViewModel, pane: PaneState) {
     }
 }
 
-/** Bottom right: what is selected and its size, or that a search is running. */
+/** Under the list: how many items the folder holds, and what is selected with its size. */
 @Composable
-fun StatusPill(vm: FilesViewModel, pane: PaneState, modifier: Modifier = Modifier) {
-    val text = statusText(pane) ?: return
-    Surface(
-        modifier = modifier.padding(12.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp,
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+fun StatusBar(pane: PaneState) {
+    if (pane.isLoading || pane.error != null) return
+    val context = LocalContext.current
+    val selection = statusText(pane)
+    Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(formatItems(context, pane.entries.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        selection?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
     }
 }
 

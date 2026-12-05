@@ -160,7 +160,6 @@ fun FolderContent(vm: FilesViewModel, pane: PaneState, view: ViewSettings, focus
         }
         if (isDropHover) DropOutline()
         EmptyState(vm, pane)
-        StatusPill(vm, pane, Modifier.align(Alignment.BottomEnd))
     }
     RevealEffect(pane, layoutHolder)
 }

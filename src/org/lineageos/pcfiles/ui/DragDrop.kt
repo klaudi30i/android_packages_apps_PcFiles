@@ -25,10 +25,56 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.lineageos.pcfiles.FileShareProvider
+import org.lineageos.pcfiles.core.Location
+import org.lineageos.pcfiles.core.TabSession
 import org.lineageos.pcfiles.core.FileEntry
 
 private const val DRAG_LABEL = "pcfiles"
 private const val LONG_HOVER_MILLIS = 700L
+
+/** The mime type of a tab in flight between windows. */
+const val TAB_MIME = "application/x-pcfiles-tab"
+
+/**
+ * Starts a system drag of a tab ([location] as text). Any Files window takes it as a new tab; [owner] tells
+ * the source window apart when the drag ends.
+ */
+fun startTabDrag(view: View, location: Location, label: String, colors: DragColors, owner: Any) {
+    val clip = ClipData(ClipDescription(DRAG_LABEL, arrayOf(TAB_MIME)), ClipData.Item(TabSession.encodeLocation(location)))
+    view.startDragAndDrop(clip, FileDragShadow(view, label, colors), owner, View.DRAG_FLAG_GLOBAL)
+}
+
+/** What a window does with tabs dropped on it, and with its own tab when the drag ends. */
+interface TabDragHandler {
+    /** A tab from another window (or this one) was dropped here. */
+    fun onTabDropped(location: Location, isOwn: Boolean)
+
+    /** The drag of this window's own tab ended: [isTaken] when some window took it. */
+    fun onOwnTabDragEnded(isTaken: Boolean)
+}
+
+/** Accepts tabs dragged between Files windows anywhere in the window. */
+@Composable
+fun Modifier.tabDropTarget(owner: Any, handler: TabDragHandler): Modifier {
+    val current by rememberUpdatedState(handler)
+    val target = remember {
+        object : DragAndDropTarget {
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                val drag = event.toAndroidDragEvent()
+                val text = drag.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return false
+                val location = TabSession.decodeLocation(text) ?: return false
+                current.onTabDropped(location, drag.localState === owner)
+                return true
+            }
+
+            override fun onEnded(event: DragAndDropEvent) {
+                val drag = event.toAndroidDragEvent()
+                if (drag.localState === owner) current.onOwnTabDragEnded(drag.result)
+            }
+        }
+    }
+    return dragAndDropTarget(shouldStartDragAndDrop = { event -> event.mimeTypes().contains(TAB_MIME) }, target = target)
+}
 
 /**
  * Starts a system drag of [entries] as content URIs: other windows of the app and other apps can take
@@ -125,5 +171,5 @@ fun Modifier.fileDropTarget(
         }
     }
     if (!enabled) return this
-    return dragAndDropTarget(shouldStartDragAndDrop = { event -> event.mimeTypes().isNotEmpty() }, target = target)
+    return dragAndDropTarget(shouldStartDragAndDrop = { event -> event.mimeTypes().let { it.isNotEmpty() && TAB_MIME !in it } }, target = target)
 }

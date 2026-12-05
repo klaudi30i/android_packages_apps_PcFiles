@@ -22,9 +22,9 @@ Taken in QEMU/KVM at 1920x1080 from the live ISO.
 
 Files on the home folder, with the sidebar and the path bar.
 
-![Two tabs.](docs/screenshots/16-files-tabs.png)
+![Tabs.](docs/screenshots/16-files-tabs.png)
 
-Two tabs: Ctrl+T opens one, the plus button too.
+Tabs: Ctrl+T opens one, the plus button too.
 
 ## What it does
 
@@ -33,12 +33,11 @@ Two tabs: Ctrl+T opens one, the plus button too.
   (`NewWindowActivity`). Each window has its own tabs and history; only the first one of the process restores
   and saves the tabs of the last session. A folder another app asks for opens in the window that shows it
   (`documentLaunchMode="intoExisting"`), or in a new window. The window opens at 1100x720 dp in desktop mode.
-- **Tabs**: Ctrl+T (opens the current folder), Ctrl+W (the last tab closes the window), Ctrl+Shift+T reopens the
+- **Tabs**: Ctrl+T (opens Home), Ctrl+W (the last tab closes the window), Ctrl+Shift+T reopens the
   last closed tab, Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown / Ctrl+PageUp, Alt+1..8 and Alt+9 (last). The tab
-  bar shows from two tabs on; drag a tab sideways to reorder it, or drag it up or down off the bar (about 56 dp)
-  and let go to move it to a window of its own (Android has no drag between two windows of an app, so merging a tab
-  back is done by opening its folder in a tab of the other window); middle click closes it, right click has New
-  tab, Reopen, Move tab to new window (the last tab of a window stays), Close other tabs, Close tab. Folders open in a new tab with Ctrl+Enter, the context menu or a middle click.
+  strip is always on top, with a "+" after the last tab and a close button on hover; drag a tab sideways to reorder
+  it, or drag it up or down off the bar (about 56 dp): dropped on another Files window it becomes a tab there,
+  dropped anywhere else it moves to a window of its own; middle click closes it, right click has New  tab, Reopen, Move tab to new window (the last tab of a window stays), Close other tabs, Close tab. Folders open in a new tab with Ctrl+Enter, the context menu or a middle click.
   Each tab has its own back and forward history.
 - **Sidebar**: Recent, Home, Documents, Downloads, Pictures, Music, Videos, Trash; then every mounted volume
   Android exposes (SD cards, USB drives, other partitions vold mounts), with a usage bar and an Eject button for

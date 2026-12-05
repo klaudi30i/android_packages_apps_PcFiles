@@ -81,7 +81,8 @@ fun FilesScreen(vm: FilesViewModel) {
     LaunchedEffect(view.sidebarWidth) { sidebarWidth = view.sidebarWidth }
 
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).onPreviewKeyEvent { handleKey(vm, it) },
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).onPreviewKeyEvent { handleKey(vm, it) }
+            .tabDropTarget(vm, vm.tabDrops),
     ) {
         if (!vm.hasAccess) {
             AccessScreen(vm)
@@ -103,14 +104,15 @@ fun FilesScreen(vm: FilesViewModel) {
 @Composable
 private fun MainColumn(vm: FilesViewModel, view: ViewSettings, header: HeaderFocus, contentFocus: FocusRequester, modifier: Modifier) {
     Column(modifier.fillMaxSize().padding(top = 4.dp, end = 4.dp, bottom = 4.dp)) {
-        HeaderBar(vm, view, header)
         TabBar(vm)
+        HeaderBar(vm, view, header)
         val tab = vm.currentTab ?: return@Column
         val pane = vm.paneFor(tab.id)
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
             if (pane.isLoading || pane.isSearching) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
             if (tab.location == Location.Trash) TrashBar(vm, pane)
-            FolderContent(vm, pane, view, contentFocus)
+            FolderContent(vm, pane, view, contentFocus, Modifier.weight(1f))
+            StatusBar(pane)
         }
     }
 }

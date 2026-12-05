@@ -120,6 +120,11 @@ object TabSession {
         return FolderTabs(tabs, tabs[selected.coerceIn(0, tabs.lastIndex)].id)
     }
 
+    /** One location as text, to hand a tab to another window. */
+    fun encodeLocation(location: Location): String = ENCODERS.getValue(location.javaClass)(location)
+
+    fun decodeLocation(text: String): Location? = decodeLine(text)
+
     private fun decodeLine(line: String): Location? =
         DECODERS[line.substringBefore('\t')]?.invoke(line.substringAfter('\t', ""))
 }
