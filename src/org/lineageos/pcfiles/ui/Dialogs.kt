@@ -22,8 +22,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -125,7 +130,8 @@ private fun NameDialog(
     val hint = NAME_PROBLEMS[problem]?.let { stringResource(it) }
         ?: stringResource(R.string.name_hidden).takeIf { value.text.startsWith(".") }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
+    DialogFrame(
+        icon = Icons.Filled.Edit,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
@@ -196,7 +202,9 @@ private fun RenameBookmarkDialog(vm: FilesViewModel, dialog: FilesDialog.RenameB
 
 @Composable
 private fun Confirm(title: String, text: String?, confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    DialogFrame(
+        icon = Icons.Filled.DeleteForever,
+        accent = Accent.ERROR,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = text?.let { { Text(it) } },
@@ -264,7 +272,8 @@ private fun PropertiesDialog(vm: FilesViewModel, dialog: FilesDialog.Properties)
             }
         }
     }
-    AlertDialog(
+    DialogFrame(
+        icon = Icons.Filled.Info,
         onDismissRequest = { vm.dialog = null },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -310,13 +319,14 @@ private fun PropertyRow(label: String, value: String) {
 
 @Composable
 private fun OpenWithDialog(vm: FilesViewModel, dialog: FilesDialog.OpenWith) {
-    AlertDialog(
+    DialogFrame(
+        icon = Icons.AutoMirrored.Filled.OpenInNew,
         onDismissRequest = { vm.dialog = null },
         title = { Text(stringResource(R.string.dialog_open_with, dialog.entry.name), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             if (dialog.apps.isEmpty()) {
                 Text(stringResource(R.string.dialog_open_with_none))
-                return@AlertDialog
+                return@DialogFrame
             }
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(dialog.apps, key = { it.component.flattenToString() }) { app -> AppRow(app) { vm.openWith(dialog.entry, app) } }
@@ -357,7 +367,8 @@ private fun ConflictDialog(vm: FilesViewModel, pending: PendingConflict) {
     )
     fun answer(choice: ConflictChoice) = vm.services.jobs.answer(pending, ConflictAnswer(choice, applyToAll))
     val folderName = Paths.name(conflict.target.parent)
-    AlertDialog(
+    DialogFrame(
+        icon = Icons.Filled.ContentCopy,
         onDismissRequest = {},
         title = {
             Text(
@@ -440,7 +451,8 @@ private val SHORTCUT_ROWS: List<Pair<String, Int>> = listOf(
 
 @Composable
 private fun ShortcutsDialog(vm: FilesViewModel) {
-    AlertDialog(
+    DialogFrame(
+        icon = Icons.Filled.Keyboard,
         onDismissRequest = { vm.dialog = null },
         title = { Text(stringResource(R.string.action_shortcuts)) },
         text = {
@@ -461,7 +473,7 @@ private fun ShortcutsDialog(vm: FilesViewModel) {
 @Composable
 fun AccessScreen(vm: FilesViewModel) {
     CenteredColumn {
-        Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(72.dp), tint = MaterialTheme.colorScheme.outline)
+        IconTile(Icons.Filled.Lock, Accent.PRIMARY, size = 96.dp, shape = RoundedCornerShape(32.dp))
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.access_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))

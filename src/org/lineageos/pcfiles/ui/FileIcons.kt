@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
@@ -116,10 +117,21 @@ fun volumeIcon(place: Place): ImageVector = VOLUME_ICONS.first { (applies, _) ->
 fun placeIcon(place: Place): ImageVector = PLACE_ICONS[place.kind] ?: volumeIcon(place)
 
 @Composable
-fun FileIcon(entry: FileEntry, size: Dp, modifier: Modifier = Modifier) {
-    val tint = KIND_COLORS[entry.kind]?.let(HUE_TONES.getValue(isSystemInDarkTheme())) ?: MaterialTheme.colorScheme.primary.takeIf { entry.isDirectory }
+private fun kindTint(entry: FileEntry): Color =
+    KIND_COLORS[entry.kind]?.let(HUE_TONES.getValue(isSystemInDarkTheme())) ?: MaterialTheme.colorScheme.primary.takeIf { entry.isDirectory }
         ?: MaterialTheme.colorScheme.onSurfaceVariant
-    Icon(KIND_ICONS.getValue(entry.kind), contentDescription = null, tint = tint, modifier = modifier.size(size))
+
+/** The kind's icon: folders are a bare glyph, files sit on a rounded tile tinted with the kind's hue. */
+@Composable
+fun FileIcon(entry: FileEntry, size: Dp, modifier: Modifier = Modifier) {
+    val tint = kindTint(entry)
+    if (entry.isDirectory) return Icon(KIND_ICONS.getValue(entry.kind), contentDescription = null, tint = tint, modifier = modifier.size(size))
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(size * 0.24f)).background(tint.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(KIND_ICONS.getValue(entry.kind), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.62f))
+    }
 }
 
 /** The preview when the kind has one and it loads, else the kind's icon. */
@@ -139,6 +151,6 @@ fun FileThumbnail(entry: FileEntry, size: Dp, showPreview: Boolean, modifier: Mo
             FileIcon(entry, size)
             return@Box
         }
-        Image(image, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size).clip(RoundedCornerShape(6.dp)))
+        Image(image, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.2f)))
     }
 }

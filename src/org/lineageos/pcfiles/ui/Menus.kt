@@ -33,6 +33,9 @@ import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.WebAsset
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -73,8 +76,9 @@ data class MenuEntry(
 @Composable
 fun MenuRows(entries: List<MenuEntry?>, onDone: () -> Unit) {
     entries.dropWhile { it == null }.forEach { entry ->
-        if (entry == null) return@forEach HorizontalDivider()
+        if (entry == null) return@forEach HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
         DropdownMenuItem(
+            modifier = Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(10.dp)),
             text = { Text(entry.label) },
             onClick = {
                 onDone()
@@ -97,7 +101,12 @@ fun ContextMenuHost(vm: FilesViewModel) {
     val request = vm.menu ?: return
     val entries = menuEntries(vm, request.target)
     Box(Modifier.offset { request.position }) {
-        DropdownMenu(expanded = true, onDismissRequest = { vm.menu = null }) {
+        DropdownMenu(
+            expanded = true,
+            onDismissRequest = { vm.menu = null },
+            shape = MENU_SHAPE,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
             MenuRows(entries) { vm.menu = null }
         }
     }

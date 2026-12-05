@@ -265,4 +265,7 @@
     <!-- All files access -->
     <string name="access_title">Permita o acesso aos seus arquivos</string>
     <string name="access_text">O app Arquivos precisa de acesso a todos os arquivos para mostrar suas pastas.</string>
+    <string name="sidebar_places">Locais</string>
+    <string name="sidebar_devices">Dispositivos</string>
+    <string name="sidebar_bookmarks">Favoritos</string>
 </resources>

@@ -64,8 +64,8 @@ fun EmptyState(vm: FilesViewModel, pane: PaneState) {
     if (pane.isLoading || pane.entries.isNotEmpty()) return
     val look = EMPTY_RULES.firstOrNull { (applies, _) -> applies(pane, vm) }?.second ?: return
     CenteredColumn {
-        Icon(look.icon, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(72.dp))
-        Spacer(Modifier.height(12.dp))
+        IconTile(look.icon, Accent.NEUTRAL, size = 96.dp, shape = RoundedCornerShape(32.dp))
+        Spacer(Modifier.height(16.dp))
         Text(stringResource(look.text), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         look.action?.let { action ->
             Spacer(Modifier.height(16.dp))

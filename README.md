@@ -39,6 +39,7 @@ Tabs: Ctrl+T opens one, the plus button too.
   it, or drag it up or down off the bar (about 56 dp): dropped on another Files window it becomes a tab there,
   dropped anywhere else it moves to a window of its own; middle click closes it, right click has New  tab, Reopen, Move tab to new window (the last tab of a window stays), Close other tabs, Close tab. Folders open in a new tab with Ctrl+Enter, the context menu or a middle click.
   Each tab has its own back and forward history.
+- **Look**: the family look of the other PC apps (tonal icon tiles, pill rows, rounded dialogs and menus, Material You colors in light and dark); `ui/Design.kt` holds the shared pieces.
 - **Sidebar**: Recent, Home, Documents, Downloads, Pictures, Music, Videos, Trash; then every mounted volume
   Android exposes (SD cards, USB drives, other partitions vold mounts), with a usage bar and an Eject button for
   removable ones; then the user's bookmarks (Ctrl+D or the menus; rename, remove). Right click opens, opens in a

@@ -265,4 +265,7 @@
     <!-- All files access -->
     <string name="access_title">Allow access to your files</string>
     <string name="access_text">Files needs access to all files to show your folders.</string>
+    <string name="sidebar_places">Places</string>
+    <string name="sidebar_devices">Devices</string>
+    <string name="sidebar_bookmarks">Bookmarks</string>
 </resources>

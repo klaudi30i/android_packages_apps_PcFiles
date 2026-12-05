@@ -40,7 +40,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -91,7 +93,7 @@ import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.ViewMode
 import org.lineageos.pcfiles.core.folderPath
 
-private val FIELD_SHAPE = RoundedCornerShape(12.dp)
+private val FIELD_SHAPE = RoundedCornerShape(20.dp)
 
 private val VIEW_TOGGLES: Map<ViewMode, Pair<ImageVector, Int>> = mapOf(
     ViewMode.GRID to (Icons.AutoMirrored.Filled.ViewList to R.string.action_list_view),
@@ -122,8 +124,9 @@ fun HeaderBar(vm: FilesViewModel, view: ViewSettings, focus: HeaderFocus) {
         }
         Spacer(Modifier.width(8.dp))
         ToolButton(Icons.Filled.Search, R.string.action_search) { vm.toggleSearch() }
-        val (toggleIcon, toggleLabel) = VIEW_TOGGLES.getValue(view.viewMode)
-        ToolButton(toggleIcon, toggleLabel) { vm.setViewMode(NEXT_MODE.getValue(view.viewMode)) }
+        Spacer(Modifier.width(4.dp))
+        ViewSwitch(view.viewMode) { vm.setViewMode(it) }
+        Spacer(Modifier.width(4.dp))
         ViewMenu(vm, view)
         JobsButton(vm)
         MainMenu(vm)
@@ -190,8 +193,8 @@ private fun CrumbChip(label: String, isCurrent: Boolean, isBeyond: Boolean, icon
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
     Row(
-        Modifier.height(32.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (isHovered) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+        Modifier.height(32.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (isHovered) MaterialTheme.colorScheme.surfaceContainerHighest else if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .hoverable(interaction).clickable(onClick = onClick).padding(horizontal = 10.dp)
             .alpha(if (isBeyond) 0.55f else 1f),
         verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +305,32 @@ private fun CompactField(
     }
 }
 
-/** An icon button with a tooltip, for the header. */
+private val SWITCH_MODES: List<Triple<ViewMode, ImageVector, Int>> = listOf(
+    Triple(ViewMode.GRID, Icons.Filled.GridView, R.string.action_grid_view),
+    Triple(ViewMode.LIST, Icons.AutoMirrored.Filled.ViewList, R.string.action_list_view),
+)
+
+/** Grid or list as a two-segment pill; the active segment is filled. */
+@Composable
+private fun ViewSwitch(current: ViewMode, onSelect: (ViewMode) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.height(40.dp).clip(PILL_SHAPE).background(colors.surfaceContainerHigh).padding(3.dp)) {
+        SWITCH_MODES.forEach { (mode, icon, label) ->
+            val isActive = mode == current
+            val text = stringResource(label)
+            Box(
+                Modifier.fillMaxHeight().width(40.dp).clip(PILL_SHAPE)
+                    .background(if (isActive) colors.secondaryContainer else Color.Transparent)
+                    .clickable { onSelect(mode) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = text, modifier = Modifier.size(20.dp), tint = if (isActive) colors.onSecondaryContainer else colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A round tonal icon button with a tooltip, for the header. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolButton(icon: ImageVector, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
@@ -312,7 +340,15 @@ fun ToolButton(icon: ImageVector, label: Int, enabled: Boolean = true, onClick: 
         tooltip = { PlainTooltip { Text(text) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = text) }
+        FilledTonalIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.padding(horizontal = 2.dp).size(40.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                disabledContainerColor = Color.Transparent,
+            ),
+        ) { Icon(icon, contentDescription = text, modifier = Modifier.size(20.dp)) }
     }
 }
 
@@ -321,7 +357,12 @@ private fun ViewMenu(vm: FilesViewModel, view: ViewSettings) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
         ToolButton(Icons.Filled.Tune, R.string.action_view_options) { isOpen = true }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            shape = MENU_SHAPE,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
             MenuRows(viewMenuEntries(vm, view)) { isOpen = false }
         }
     }
@@ -332,7 +373,12 @@ private fun MainMenu(vm: FilesViewModel) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
         ToolButton(Icons.Filled.MoreVert, R.string.action_more) { isOpen = true }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            shape = MENU_SHAPE,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
             MenuRows(mainMenuEntries(vm)) { isOpen = false }
         }
     }
@@ -353,7 +399,12 @@ private fun JobsButton(vm: FilesViewModel) {
                 CircularProgressIndicator(progress = { fractions.average().toFloat() }, modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
             }
         }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            shape = MENU_SHAPE,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
             Column(Modifier.width(340.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
                 jobs.forEach { job -> JobRow(vm, job) }
             }

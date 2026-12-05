@@ -79,8 +79,8 @@ import org.lineageos.pcfiles.core.SortOrder
 import org.lineageos.pcfiles.core.StorageRoot
 
 private const val CUT_ALPHA = 0.5f
-private val ROW_SHAPE = RoundedCornerShape(8.dp)
-private val CELL_SHAPE = RoundedCornerShape(12.dp)
+private val ROW_SHAPE = RoundedCornerShape(12.dp)
+private val CELL_SHAPE = RoundedCornerShape(18.dp)
 
 /** Default widths (dp) of the columns after the name; the name takes the rest. */
 val DEFAULT_COLUMN_WIDTHS: Map<SortField, Int> = mapOf(
@@ -166,7 +166,6 @@ fun FileListView(vm: FilesViewModel, pane: PaneState, look: ItemLook, handlers: 
     }
     Column(Modifier.fillMaxSize()) {
         ListHeader(columns, Columns.fit(view.sort, pane.kind), vm)
-        HorizontalDivider()
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
@@ -184,7 +183,11 @@ fun FileListView(vm: FilesViewModel, pane: PaneState, look: ItemLook, handlers: 
 
 @Composable
 private fun ListHeader(columns: List<SortField>, sort: SortOrder, vm: FilesViewModel) {
-    Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(ROW_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerLow),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         columns.forEach { field ->
             val width = vm.columnWidths[field] ?: DEFAULT_COLUMN_WIDTHS[field]
             if (width != null) ResizeHandle(field, vm)
@@ -248,7 +251,7 @@ private fun ListRow(entry: FileEntry, columns: List<SortField>, vm: FilesViewMod
     val state = remember { ItemPointerState() }
     val rowHeight = (look.iconSize + 12).coerceAtLeast(36)
     Row(
-        Modifier.fillMaxWidth().height(rowHeight.dp).padding(horizontal = 8.dp).itemChrome(entry, look, state, isFocused, ROW_SHAPE),
+        Modifier.fillMaxWidth().height(rowHeight.dp).padding(horizontal = 8.dp, vertical = 1.dp).itemChrome(entry, look, state, isFocused, ROW_SHAPE),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         columns.forEach { field ->

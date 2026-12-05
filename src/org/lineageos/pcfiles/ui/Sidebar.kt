@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Eject
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,7 +58,19 @@ import org.lineageos.pcfiles.core.PlaceKind
 import org.lineageos.pcfiles.core.Places
 import org.lineageos.pcfiles.core.folderPath
 
-private val PLACE_SHAPE = RoundedCornerShape(10.dp)
+private val PLACE_SHAPE = RoundedCornerShape(22.dp)
+
+/** The tonal accent of each place's icon tile. */
+private val PLACE_ACCENTS: Map<PlaceKind, Accent> = mapOf(
+    PlaceKind.RECENT to Accent.TERTIARY,
+    PlaceKind.HOME to Accent.PRIMARY,
+    PlaceKind.TRASH to Accent.ERROR,
+    PlaceKind.VOLUME to Accent.TERTIARY,
+    PlaceKind.BOOKMARK to Accent.PRIMARY,
+)
+
+/** The header over each section of the sidebar; the first one (places) has none after the title. */
+private val SECTION_TITLES: List<Int> = listOf(R.string.sidebar_places, R.string.sidebar_devices, R.string.sidebar_bookmarks)
 private const val MIN_SIDEBAR = 160
 private const val MAX_SIDEBAR = 420
 
@@ -81,13 +94,18 @@ fun Sidebar(vm: FilesViewModel, width: Int) {
         Modifier.width(width.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)
             .verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp),
     ) {
-        Text(
-            stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 12.dp, bottom = 12.dp),
-        )
-        SECTIONS.map { kinds -> places.filter { it.kind in kinds } }.filter { it.isNotEmpty() }.forEachIndexed { index, section ->
-            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        Row(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(Icons.Filled.Folder, Accent.PRIMARY, size = 36.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        }
+        SECTIONS.mapIndexed { index, kinds -> index to places.filter { it.kind in kinds } }.filter { it.second.isNotEmpty() }.forEach { (index, section) ->
+            Text(
+                stringResource(SECTION_TITLES[index]),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 6.dp),
+            )
             section.forEach { place -> PlaceRow(vm, place, place.location == current) }
         }
     }
@@ -114,11 +132,11 @@ private fun PlaceRow(vm: FilesViewModel, place: Place, isCurrent: Boolean) {
             .fileDropTarget(enabled = folder != null || isTrash, onHover = { isDropHover = it }) { uris ->
                 folder?.let { vm.drop(uris, it) } ?: vm.dropToTrash(uris)
             }
-            .padding(start = 12.dp, end = 4.dp),
+            .padding(start = 8.dp, end = 4.dp),
     ) {
-        Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(placeIcon(place), contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-            Spacer(Modifier.width(14.dp))
+        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(placeIcon(place), if (isCurrent) Accent.PRIMARY else PLACE_ACCENTS[place.kind] ?: Accent.NEUTRAL, size = 32.dp)
+            Spacer(Modifier.width(12.dp))
             Text(
                 placeName(place),
                 style = MaterialTheme.typography.bodyLarge,
@@ -145,7 +163,9 @@ private fun VolumeUsage(vm: FilesViewModel, place: Place) {
     if (space.total <= 0) return
     LinearProgressIndicator(
         progress = { 1f - space.free.toFloat() / space.total },
-        modifier = Modifier.fillMaxWidth().padding(start = 34.dp, end = 12.dp, bottom = 8.dp).height(3.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 44.dp, end = 12.dp, bottom = 10.dp).height(6.dp).clip(PILL_SHAPE),
+        color = Accent.PRIMARY.colors().strong,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )
 }
 
