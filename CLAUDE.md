@@ -17,3 +17,7 @@
   them and reacts to `JobFinished`. Shared state (clipboard, undo, settings, roots) lives in `FilesServices`.
 - GNOME Files is a behavior and layout reference only: never copy its code or assets.
 - README in English, ending with the Credits section. Commits: no AI attribution lines.
+- Network shares are mounted folders (`~/mnt/<name>`): SMB and NFS by the kernel through `daemon/` (pc-sharesd, root),
+  SFTP/FTP/WebDAV by `FuseServer` in `core/` over the descriptor pc-sharesd hands over. Passwords only in `ShareVault`
+  (Keystore). A change to the daemon protocol updates `daemon/src/main.c`, `core/.../Shares.kt` (`ShareDaemon`) and the
+  README together. `make -C daemon` is the compile check; do not mount anything as a normal user.

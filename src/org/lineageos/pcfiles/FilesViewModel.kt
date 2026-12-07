@@ -49,6 +49,14 @@ import org.lineageos.pcfiles.core.Navigation
 import org.lineageos.pcfiles.core.Paths
 import org.lineageos.pcfiles.core.Place
 import org.lineageos.pcfiles.core.SearchText
+import org.lineageos.pcfiles.core.FoundServer
+import org.lineageos.pcfiles.core.NfsExports
+import org.lineageos.pcfiles.core.ShareConnection
+import org.lineageos.pcfiles.core.ShareFailure
+import org.lineageos.pcfiles.core.ShareMounts
+import org.lineageos.pcfiles.core.ShareProblem
+import org.lineageos.pcfiles.core.ShareResult
+import org.lineageos.pcfiles.core.ShareRules
 import org.lineageos.pcfiles.core.Selection
 import org.lineageos.pcfiles.core.SortField
 import org.lineageos.pcfiles.core.StorageRoot
@@ -63,6 +71,7 @@ import org.lineageos.pcfiles.core.UndoStep
 import org.lineageos.pcfiles.core.ViewMode
 import org.lineageos.pcfiles.core.ZipArchives
 import org.lineageos.pcfiles.core.folderPath
+import org.lineageos.pcfiles.shares.ServerFinder
 
 /** After an eject: a removable volume can be unplugged, a partition Disks mounted is just unmounted. */
 private val EJECT_MESSAGES: Map<Pair<Boolean, Boolean>, Int> = mapOf(
@@ -70,6 +79,17 @@ private val EJECT_MESSAGES: Map<Pair<Boolean, Boolean>, Int> = mapOf(
     (true to true) to R.string.message_unmounted,
     (false to false) to R.string.message_eject_failed,
     (false to true) to R.string.message_eject_failed,
+)
+
+/** What the person reads when a share does not connect; each text names the share. */
+private val SHARE_FAILURES: Map<ShareFailure, Int> = mapOf(
+    ShareFailure.DENIED to R.string.message_share_denied,
+    ShareFailure.UNREACHABLE to R.string.message_share_unreachable,
+    ShareFailure.NOT_FOUND to R.string.message_share_not_found,
+    ShareFailure.UNSUPPORTED to R.string.message_share_unsupported,
+    ShareFailure.BUSY to R.string.message_share_busy,
+    ShareFailure.HOST_KEY_CHANGED to R.string.message_share_key_changed,
+    ShareFailure.FAILED to R.string.message_share_failed,
 )
 
 /** One window: its tabs, what each tab shows, dialogs and menus. Shared state lives in [FilesServices]. */
@@ -336,6 +356,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openPlace(place: Place, newTab: Boolean = false) {
+        place.share?.let { return openShare(it, newTab) }
         if (newTab) openTab(place.location) else navigate(place.location)
     }
 
@@ -459,6 +480,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        stopFindingServers()
         panes.values.forEach(::disposePane)
         super.onCleared()
     }
@@ -859,6 +881,95 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openMenu(target: MenuTarget, position: IntOffset) {
         menu = ContextMenuRequest(target, position)
+    }
+
+    // Network shares: saved connections that are mounted as the folder ~/mnt/<name>.
+
+    val shareConnections: List<ShareConnection> get() = services.shares.repository.connections.value
+
+    /** Servers found by the search of the "Find servers" dialog. */
+    var foundServers by mutableStateOf<List<FoundServer>>(emptyList())
+        private set
+    var nfsExports by mutableStateOf<List<String>>(emptyList())
+        private set
+    private var finder: ServerFinder? = null
+
+    fun newShareId(): String = services.shares.repository.newId()
+
+    fun hasShareSecret(connection: ShareConnection): Boolean = services.shares.repository.hasPassword(connection.id)
+
+    fun checkShare(draft: ShareConnection): ShareProblem? = ShareRules.check(draft, shareConnections)
+
+    /** [password] null keeps the saved one. */
+    fun saveShare(connection: ShareConnection, password: String?, connectNow: Boolean) {
+        dialog = null
+        services.shares.repository.save(connection, password)
+        if (connectNow) openShare(connection)
+    }
+
+    fun requestForgetShare(connection: ShareConnection) {
+        dialog = FilesDialog.ConfirmForgetShare(connection)
+    }
+
+    fun forgetShare(connection: ShareConnection) {
+        dialog = null
+        viewModelScope.launch(Dispatchers.IO) {
+            if (connection.id in services.shares.mounted.value) services.shares.disconnect(connection)
+            services.shares.repository.remove(connection.id)
+        }
+    }
+
+    /** Connects when needed, then shows the share's folder. */
+    fun openShare(connection: ShareConnection, newTab: Boolean = false) {
+        val root = StorageRoots.primary(roots)?.path ?: return
+        val location = Location.Folder(ShareMounts.pathFor(root, connection))
+        val show = { if (newTab) openTab(location) else navigate(location) }
+        if (connection.id in services.shares.mounted.value) return show()
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { services.shares.connect(connection) }
+            if (result == ShareResult.Mounted) show() else reportShare(result, connection)
+        }
+    }
+
+    fun connectShare(connection: ShareConnection) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { services.shares.connect(connection) }
+            reportShare(result, connection)
+        }
+    }
+
+    fun disconnectShare(connection: ShareConnection) {
+        val root = StorageRoots.primary(roots)?.path
+        val folder = root?.let { ShareMounts.pathFor(it, connection) }
+        tabs.tabs.filter { tab -> folder != null && tab.location.folderPath?.let { Paths.isInside(it, folder) } == true }.forEach { tab ->
+            tabs = tabs.navigate(tab.id, Location.Folder(home))
+            load(tab.id)
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { services.shares.disconnect(connection) }
+            if (result != ShareResult.Mounted) reportShare(result, connection)
+        }
+    }
+
+    private fun reportShare(result: ShareResult, connection: ShareConnection) {
+        val failure = (result as? ShareResult.Failed)?.failure ?: return
+        message(SHARE_FAILURES.getValue(failure), connection.name)
+    }
+
+    fun startFindingServers() {
+        stopFindingServers()
+        foundServers = emptyList()
+        finder = ServerFinder(getApplication()) { found -> viewModelScope.launch { foundServers = found } }.also { it.start() }
+    }
+
+    fun stopFindingServers() {
+        finder?.stop()
+        finder = null
+    }
+
+    fun findNfsExports(host: String) {
+        nfsExports = emptyList()
+        viewModelScope.launch { nfsExports = withContext(Dispatchers.IO) { NfsExports.list(host.trim()) } }
     }
 
     // Results of operations.

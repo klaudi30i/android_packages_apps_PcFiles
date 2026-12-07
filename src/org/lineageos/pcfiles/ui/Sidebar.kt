@@ -23,10 +23,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Eject
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.lineageos.pcfiles.FilesDialog
 import org.lineageos.pcfiles.FilesViewModel
 import org.lineageos.pcfiles.MenuTarget
 import org.lineageos.pcfiles.R
@@ -56,6 +60,7 @@ import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.Place
 import org.lineageos.pcfiles.core.PlaceKind
 import org.lineageos.pcfiles.core.Places
+import org.lineageos.pcfiles.core.ShareConnection
 import org.lineageos.pcfiles.core.folderPath
 
 private val PLACE_SHAPE = RoundedCornerShape(22.dp)
@@ -70,7 +75,9 @@ private val PLACE_ACCENTS: Map<PlaceKind, Accent> = mapOf(
 )
 
 /** The header over each section of the sidebar; the first one (places) has none after the title. */
-private val SECTION_TITLES: List<Int> = listOf(R.string.sidebar_places, R.string.sidebar_devices, R.string.sidebar_bookmarks)
+private val SECTION_TITLES: List<Int> = listOf(
+    R.string.sidebar_places, R.string.sidebar_devices, R.string.sidebar_bookmarks, R.string.sidebar_network,
+)
 private const val MIN_SIDEBAR = 160
 private const val MAX_SIDEBAR = 420
 
@@ -82,13 +89,20 @@ private val SECTIONS: List<Set<PlaceKind>> = listOf(
     ),
     setOf(PlaceKind.VOLUME),
     setOf(PlaceKind.BOOKMARK),
+    setOf(PlaceKind.SHARE),
 )
+
+/** The network section is always there: it holds the way to add a connection. */
+private val NETWORK_SECTION = SECTIONS.indexOf(setOf(PlaceKind.SHARE))
 
 @Composable
 fun Sidebar(vm: FilesViewModel, width: Int) {
     val roots by vm.services.roots.collectAsState()
     val bookmarks by vm.services.settings.bookmarks.collectAsState()
-    val places = remember(roots, bookmarks) { Places.build(roots, bookmarks) }
+    val shares by vm.services.shares.repository.connections.collectAsState()
+    val mounted by vm.services.shares.mounted.collectAsState()
+    val working by vm.services.shares.working.collectAsState()
+    val places = remember(roots, bookmarks, shares) { Places.build(roots, bookmarks, shares) }
     val current = vm.currentTab?.location
     Column(
         Modifier.width(width.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)
@@ -99,20 +113,22 @@ fun Sidebar(vm: FilesViewModel, width: Int) {
             Spacer(Modifier.width(12.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
-        SECTIONS.mapIndexed { index, kinds -> index to places.filter { it.kind in kinds } }.filter { it.second.isNotEmpty() }.forEach { (index, section) ->
+        SECTIONS.mapIndexed { index, kinds -> index to places.filter { it.kind in kinds } }
+            .filter { it.second.isNotEmpty() || it.first == NETWORK_SECTION }.forEach { (index, section) ->
             Text(
                 stringResource(SECTION_TITLES[index]),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 6.dp),
             )
-            section.forEach { place -> PlaceRow(vm, place, place.location == current) }
+            section.forEach { place -> PlaceRow(vm, place, place.location == current, mounted, working) }
+            if (index == NETWORK_SECTION) AddShareRow(vm)
         }
     }
 }
 
 @Composable
-private fun PlaceRow(vm: FilesViewModel, place: Place, isCurrent: Boolean) {
+private fun PlaceRow(vm: FilesViewModel, place: Place, isCurrent: Boolean, mounted: Set<String>, working: Set<String>) {
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
     var isDropHover by remember { mutableStateOf(false) }
@@ -129,7 +145,7 @@ private fun PlaceRow(vm: FilesViewModel, place: Place, isCurrent: Boolean) {
                 onSecondary = { position -> vm.openMenu(MenuTarget.PlaceItem(place), position) },
                 onMiddle = { vm.openPlace(place, newTab = true) },
             )
-            .fileDropTarget(enabled = folder != null || isTrash, onHover = { isDropHover = it }) { uris ->
+            .fileDropTarget(enabled = (folder != null && (place.share == null || place.share.id in mounted)) || isTrash, onHover = { isDropHover = it }) { uris ->
                 folder?.let { vm.drop(uris, it) } ?: vm.dropToTrash(uris)
             }
             .padding(start = 8.dp, end = 4.dp),
@@ -145,6 +161,7 @@ private fun PlaceRow(vm: FilesViewModel, place: Place, isCurrent: Boolean) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            place.share?.let { share -> ShareState(vm, share, isMounted = share.id in mounted, isWorking = share.id in working) }
             place.root?.takeIf { place.isEjectable }?.let { root ->
                 IconButton(onClick = { vm.eject(root) }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Filled.Eject, contentDescription = stringResource(R.string.action_eject), modifier = Modifier.size(18.dp))
@@ -152,6 +169,29 @@ private fun PlaceRow(vm: FilesViewModel, place: Place, isCurrent: Boolean) {
             }
         }
         if (place.kind == PlaceKind.VOLUME) VolumeUsage(vm, place)
+    }
+}
+
+/** A share's state: a spinner while it connects or disconnects, a button to disconnect when it is connected. */
+@Composable
+private fun ShareState(vm: FilesViewModel, share: ShareConnection, isMounted: Boolean, isWorking: Boolean) {
+    if (isWorking) return CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+    if (!isMounted) return
+    IconButton(onClick = { vm.disconnectShare(share) }, modifier = Modifier.size(32.dp)) {
+        Icon(Icons.Filled.LinkOff, contentDescription = stringResource(R.string.action_disconnect), modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Connect to server": opens the connection form. */
+@Composable
+private fun AddShareRow(vm: FilesViewModel) {
+    Row(
+        Modifier.fillMaxWidth().clip(PLACE_SHAPE).clickable { vm.dialog = FilesDialog.ShareEditor(null, null) }.padding(start = 8.dp, end = 4.dp).height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(Icons.Filled.Add, Accent.NEUTRAL, size = 32.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(stringResource(R.string.action_connect_to_server), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

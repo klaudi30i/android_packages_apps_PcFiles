@@ -1,0 +1,2 @@
+ctl.start$pc_sharesd    u:object_r:ctl_pc_sharesd_prop:s0
+ctl.stop$pc_sharesd     u:object_r:ctl_pc_sharesd_prop:s0

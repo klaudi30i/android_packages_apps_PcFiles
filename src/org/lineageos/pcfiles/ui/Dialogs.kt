@@ -101,6 +101,9 @@ private val DIALOGS: Map<Class<out FilesDialog>, @Composable (FilesViewModel, Fi
     FilesDialog.Properties::class.java to { vm, d -> PropertiesDialog(vm, d as FilesDialog.Properties) },
     FilesDialog.OpenWith::class.java to { vm, d -> OpenWithDialog(vm, d as FilesDialog.OpenWith) },
     FilesDialog.Shortcuts::class.java to { vm, _ -> ShortcutsDialog(vm) },
+    FilesDialog.ShareEditor::class.java to { vm, d -> ShareEditorDialog(vm, d as FilesDialog.ShareEditor) },
+    FilesDialog.ShareFinder::class.java to { vm, d -> ShareFinderDialog(vm, d as FilesDialog.ShareFinder) },
+    FilesDialog.ConfirmForgetShare::class.java to { vm, d -> ConfirmForgetShareDialog(vm, d as FilesDialog.ConfirmForgetShare) },
 )
 
 @Composable
@@ -230,6 +233,15 @@ private fun ConfirmEmptyTrashDialog(vm: FilesViewModel) = Confirm(
     stringResource(R.string.dialog_delete_text),
     R.string.action_empty_trash_short,
     vm::emptyTrash,
+    { vm.dialog = null },
+)
+
+@Composable
+private fun ConfirmForgetShareDialog(vm: FilesViewModel, dialog: FilesDialog.ConfirmForgetShare) = Confirm(
+    stringResource(R.string.dialog_forget_share, dialog.connection.name),
+    stringResource(R.string.dialog_forget_share_text),
+    R.string.action_remove,
+    { vm.forgetShare(dialog.connection) },
     { vm.dialog = null },
 )
 

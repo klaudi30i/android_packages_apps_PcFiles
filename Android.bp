@@ -47,12 +47,16 @@ android_app {
         "androidx.compose.material_material-icons-core",
         "androidx.compose.material_material-icons-extended",
         "kotlinx_coroutines_android",
+        // Network shares: SFTP (JSch) and FTP (Commons Net); SMB and NFS are mounted by pc-sharesd.
+        "jsch",
+        "apache-commons-net-ftp",
     ],
     optimize: {
         optimize: true,
         shrink_resources: true,
     },
     required: [
+        "pc-sharesd",
         "privapp-permissions-pcfiles.xml",
         "pcfiles-sysconfig.xml",
         "default-permissions-pcfiles.xml",

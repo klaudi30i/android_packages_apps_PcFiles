@@ -1,0 +1,2 @@
+/(system_ext|system/system_ext)/bin/pc-sharesd    u:object_r:pc_sharesd_exec:s0
+/dev/socket/pc_sharesd                            u:object_r:pc_sharesd_socket:s0

@@ -7,8 +7,12 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.lineageos.pcfiles.core.FileClipboard
+import org.lineageos.pcfiles.core.Paths
+import org.lineageos.pcfiles.core.ShareMounts
+import org.lineageos.pcfiles.core.StorageRoots
 import org.lineageos.pcfiles.core.TrashCans
 import org.lineageos.pcfiles.core.UndoHistory
+import org.lineageos.pcfiles.shares.ShareManager
 
 class FilesApplication : Application() {
     lateinit var services: FilesServices
@@ -40,8 +44,17 @@ class FilesServices(val app: Application) {
     val launcher = FileLauncher(app)
     val recent = RecentSource(app)
 
+    /** The network shares: saved connections, and what is mounted under ~/mnt. */
+    val shares = ShareManager(app, ::onSharesChanged)
+
     init {
         storage.watch { roots.value = storage.readRoots() }
+        Thread(shares::refresh, "pcfiles-shares-refresh").start()
+    }
+
+    /** Tabs showing ~/mnt reload when a share comes or goes. */
+    private fun onSharesChanged() {
+        StorageRoots.primary(roots.value)?.let { changes.tryEmit(setOf(Paths.child(it.path, ShareMounts.FOLDER))) }
     }
 
     fun trashCans(): TrashCans = TrashCans(roots.value.map { it.path }, ZoneId.systemDefault(), System::currentTimeMillis)

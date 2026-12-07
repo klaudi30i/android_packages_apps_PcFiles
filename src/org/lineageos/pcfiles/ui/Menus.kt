@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SelectAll
@@ -59,6 +60,7 @@ import org.lineageos.pcfiles.core.FilesCommand
 import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.Place
 import org.lineageos.pcfiles.core.PlaceKind
+import org.lineageos.pcfiles.core.ShareConnection
 import org.lineageos.pcfiles.core.SortField
 import org.lineageos.pcfiles.core.ViewMode
 import org.lineageos.pcfiles.core.folderPath
@@ -221,7 +223,7 @@ private fun placeEntries(vm: FilesViewModel, place: Place): List<MenuEntry?> {
     val open = listOf(
         MenuEntry(context.getString(R.string.action_open), Icons.Filled.FolderOpen) { vm.openPlace(place) },
         MenuEntry(context.getString(R.string.action_open_in_new_tab), Icons.Filled.Tab) { vm.openPlace(place, newTab = true) },
-        folder?.let { MenuEntry(context.getString(R.string.action_open_in_new_window), Icons.Filled.WebAsset) { vm.newWindow(it) } },
+        folder?.takeIf { place.share == null }?.let { MenuEntry(context.getString(R.string.action_open_in_new_window), Icons.Filled.WebAsset) { vm.newWindow(it) } },
     )
     val bookmark = listOf(
         null,
@@ -230,6 +232,7 @@ private fun placeEntries(vm: FilesViewModel, place: Place): List<MenuEntry?> {
         },
         MenuEntry(context.getString(R.string.action_remove_bookmark), Icons.Filled.BookmarkRemove) { folder?.let(vm::toggleBookmark) },
     ).takeIf { place.kind == PlaceKind.BOOKMARK }.orEmpty()
+    val share = place.share?.let { shareEntries(vm, it) }.orEmpty()
     val eject = listOfNotNull(
         place.root?.takeIf { place.isEjectable }?.let { root -> MenuEntry(context.getString(R.string.action_eject), Icons.Filled.Eject) { vm.eject(root) } },
     )
@@ -240,7 +243,25 @@ private fun placeEntries(vm: FilesViewModel, place: Place): List<MenuEntry?> {
     val properties = listOfNotNull(
         folder?.let { MenuEntry(context.getString(R.string.action_properties), Icons.Filled.Info) { vm.showFolderProperties(it) } },
     )
-    return open + bookmark + eject + trash + listOf(null) + properties
+    return open + bookmark + share + eject + trash + listOf(null) + properties.takeIf { place.share == null }.orEmpty()
+}
+
+/** Connect or disconnect, edit and forget a saved share. */
+@Composable
+private fun shareEntries(vm: FilesViewModel, share: ShareConnection): List<MenuEntry?> {
+    val context = LocalContext.current
+    val isMounted = share.id in vm.services.shares.mounted.value
+    val toggle = if (isMounted) {
+        MenuEntry(context.getString(R.string.action_disconnect), Icons.Filled.LinkOff) { vm.disconnectShare(share) }
+    } else {
+        MenuEntry(context.getString(R.string.action_connect), Icons.Filled.Link) { vm.connectShare(share) }
+    }
+    return listOf(
+        null,
+        toggle,
+        MenuEntry(context.getString(R.string.action_edit_connection), Icons.Filled.Edit) { vm.dialog = FilesDialog.ShareEditor(share, share) },
+        MenuEntry(context.getString(R.string.action_forget_connection), Icons.Filled.Delete) { vm.requestForgetShare(share) },
+    )
 }
 
 @Composable

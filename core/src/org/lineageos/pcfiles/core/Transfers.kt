@@ -49,8 +49,14 @@ object DropPolicy {
     }
 
     private fun isSameVolume(sources: List<String>, targetDir: String, roots: List<StorageRoot>): Boolean {
-        val target = StorageRoots.rootFor(targetDir, roots)
-        return sources.all { StorageRoots.rootFor(it, roots) == target }
+        val target = volumeOf(targetDir, roots)
+        return sources.all { volumeOf(it, roots) == target }
+    }
+
+    /** A network share is a volume of its own (a mount under ~/mnt): dragging into or out of it copies. */
+    private fun volumeOf(path: String, roots: List<StorageRoot>): String? {
+        val root = StorageRoots.rootFor(path, roots) ?: return null
+        return ShareMounts.shareFolderOf(path, root.path) ?: root.path
     }
 }
 

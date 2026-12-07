@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Code
@@ -100,6 +101,7 @@ val PLACE_ICONS: Map<PlaceKind, ImageVector> = mapOf(
     PlaceKind.MUSIC to Icons.Filled.MusicNote,
     PlaceKind.VIDEOS to Icons.Filled.Videocam,
     PlaceKind.TRASH to Icons.Filled.Delete,
+    PlaceKind.SHARE to Icons.Filled.Dns,
     PlaceKind.BOOKMARK to Icons.Filled.Bookmark,
 )
 

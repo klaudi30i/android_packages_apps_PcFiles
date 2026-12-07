@@ -98,6 +98,53 @@ Tabs: Ctrl+T opens one, the plus button too.
   inotify). The main menu lists the keyboard shortcuts.
 - Texts in English (`res/values`) and Brazilian Portuguese (`res/values-pt`).
 
+## Network shares
+
+The sidebar's **Network** section lists the saved connections and "Connect to server". A connection is a **mounted
+folder**: `~/mnt/<name>`, that is `/storage/emulated/<user>/mnt/<name>` for apps (backed by
+`/data/media/<user>/mnt/<name>`). Every app, the file pickers (DocumentsUI lists it like any folder, so the shares
+reach other apps' pickers without a DocumentsProvider of our own) and the Terminal see it as a normal folder, so
+browsing, opening (the kernel streams the file as the app reads it), copy and move with progress and cancel,
+rename, delete and new folders are the ordinary operations. The folder exists only while the share is connected;
+dropping files into or out of a share copies (a share counts as a volume of its own); Move to Trash does not apply
+there (the trash is on the local volume), so Delete asks to delete for good. A `.nomedia` file in `~/mnt` keeps the
+media scanner out of the shares.
+
+| Kind | Server side | How it is mounted |
+|---|---|---|
+| Windows (SMB) | Windows, Samba, NAS: SMB 2 and 3, user and password, guest, optional domain, port | kernel `cifs`, mounted by `pc-sharesd`; the share is `share` or `share/folder` |
+| NFS | NFS 4.2, falling back to 3 | kernel `nfs`, mounted by `pc-sharesd`; a button lists the server's exports (RPC to its mount daemon, like showmount) |
+| SFTP | any SSH server | [JSch](https://github.com/mwiede/jsch) in this app, mounted as FUSE |
+| FTP, FTP with TLS | explicit TLS, or implicit on port 990 | [Apache Commons Net](https://commons.apache.org/proper/commons-net/) in this app, mounted as FUSE |
+| WebDAV, WebDAV secure | Basic login or none | own HTTP/1.1 client (`shares/HttpLink`), mounted as FUSE |
+
+- **Adding**: the form takes the kind, name, server, port (empty is the default), folder, guest or user and
+  password, the domain (SMB) and "Connect when I sign in". "Find servers" lists what is on the network: the
+  names machines announce with mDNS (`_smb`, `_sftp-ssh`, `_ftp`, `_nfs`, `_webdav`, `_webdavs`), plus a scan of the
+  local subnet (up to a /24) for the ports of SMB, NFS, SFTP and FTP; Windows machines found that way give their name
+  by NetBIOS (UDP 137). WS-Discovery is not used.
+- **Passwords** are encrypted with an AES-256 GCM key in the Android Keystore (`ShareVault`; the connection's id is
+  the associated data) and only the encrypted text is saved in the preferences. They are handed to `pc-sharesd`
+  over its socket for a mount and never written anywhere else. SFTP remembers the server's key the first time and
+  refuses a different one before sending the password; editing and saving the connection trusts the new key.
+- **Mounting** (`pc-sharesd`, `daemon/`): a root service like Disks' `pc-disksd`; init starts it when the boot
+  completes and the app starts it with `ctl.start`. It serves only Files' own uid of any user (read from
+  `packages.list`, as `pc-disksd` does) and mounts at `/data/media/<uid/100000>/mnt/<name>` with `nosuid,nodev,noexec`
+  and the label `media_rw_data_file`, owned by `media_rw` (the storage service reads it; `noperm` for cifs,
+  access control is the server's). It gets numeric addresses only (the app resolves names), refuses names with
+  `/` and options that would add mount options (a comma in the password is doubled as cifs wants), and unmounts
+  every share of a user that is no longer unlocked (`sys.user.<id>.ce_available`), a few seconds after logout. Init
+  unmounts the rest at shutdown. Unmount fails with "in use" while an app has a file open; the app reports it.
+- **SFTP, FTP, WebDAV** have no kernel client, so Files serves them: `pc-sharesd` opens `/dev/fuse`, mounts it on
+  the folder and passes the descriptor to the app, and `FuseServer` (`core/`, plain Kotlin) answers the kernel with
+  calls on a `ShareStore` (`SftpStore`, `FtpStore`, `WebDavStore`). Files are read in 1 MiB pieces; a file opened for
+  writing is kept in a temporary file in the app's cache and sent when it is closed. A foreground service
+  (`ShareService`) keeps the process alive while any is mounted; if the app dies the mount is dead until Files starts
+  again and unmounts it.
+- **Reconnecting**: connections marked "Connect when I sign in" are mounted by `ShareBootReceiver`
+  (`BOOT_COMPLETED` of the user, after the storage is unlocked).
+- **Kernel**: SMB and NFS need `CONFIG_CIFS=y` and `CONFIG_NFS_FS=y` (`device/pc/pc_x86_64/kernel/config.d/netshares.config`).
+
 ## Storage access
 
 The app reads and writes the user's volumes with `java.io` under its all files access
@@ -151,6 +198,10 @@ dragged, only under the user's volumes, through URI grants.
   `DiskMounts` (Disks' mounts in mountinfo), and the
   file system side: `TransferEngine`, `Trash` (`TrashCan`, `TrashCans`, `TrashInfo`), `FileSystem` (lister,
   deleter, stats, search, recent), `ZipArchives`, `Undo`.
+- `core/` network shares: `Shares` (connections, protocols, rules, the pc-sharesd line protocol), `FuseServer`
+  and `ShareStore` (the FUSE protocol over a remote file system), `ShareDiscovery` (NetBIOS names, NFS exports).
+- `src/shares/`: `ShareManager`, `ShareRepository`, `ShareVault`, `DaemonLink`, the stores, `HttpLink`,
+  `ServerFinder`, `ShareService`, `ShareBootReceiver`. `daemon/`: `pc-sharesd` (C), its `.rc` and SELinux files.
 - `src/`: `FilesApplication` and `FilesServices` (what every window shares), `FilesViewModel` (one window: tabs,
   listings, search, selection, the command table), `FileJobs`/`FileOperations`/`JobService` (operations),
   `StorageAccess`, `FilesSettings`, `FileShareProvider`, `FileLauncher`, `Thumbnails`, `FolderSources` (inotify
@@ -162,6 +213,7 @@ dragged, only under the user's volumes, through URI grants.
 core/run_tests.sh                        # JUnit tests of core/ with external/kotlinc and JUnit from prebuilts
 python3 -m unittest discover -s tests    # UI strings: both languages, plurals, placeholders, no em dash, every id used exists
 tools/typecheck.sh                       # compiles core + Compose UI against the prebuilts (needs a previous build's out/)
+make -C daemon                           # host build of pc-sharesd with -Wall -Wextra -Werror (no mounts as a normal user)
 ```
 
 `core/run_tests.sh` runs every `class ...Test` declared in `core/tests` (file system tests use temporary
@@ -173,14 +225,21 @@ jars of a previous build in `out/soong/.intermediates`; it builds no APK. In Soo
 
 - local manifest: `<project path="packages/apps/PcFiles" name="android_packages_apps_PcFiles" remote="pc" revision="lineage-24.0" />`
 - `device.mk`: `PRODUCT_PACKAGES += PcFiles` (pulls `privapp-permissions-pcfiles.xml`, `pcfiles-sysconfig.xml` and
-  `default-permissions-pcfiles.xml` through `required`)
+  `default-permissions-pcfiles.xml` and `pc-sharesd` through `required`)
+- network shares: `BoardConfig.mk` adds `packages/apps/PcFiles/daemon/sepolicy/private` to
+  `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS`; the local manifest has `external/jsch` and `external/apache-commons-net`
+  (forks of mwiede/jsch and apache/commons-net with an `Android.bp`); the kernel needs `config.d/netshares.config`
 
 ## Limits
 
 - Not built with Soong or run on a device yet: only the host tests and the host typecheck have run.
 - Only zip archives are compressed and extracted (java.util.zip); other archives open with whatever app handles
   them.
-- Network places (SMB, SFTP, MTP devices without a mounted volume) are not browsed.
+- Shares: MTP devices without a mounted volume are not browsed. SMB needs the share's name (shares are not listed
+  from the server); NFS gets the person's uid only through the server's own mapping (use `all_squash` or open
+  permissions); SFTP has password and keyboard-interactive login only (no key files); FTPS and WebDAV trust only
+  the system certificates; WebDAV has Basic login only and does not follow redirects; Kerberos is not supported.
+  The SFTP, FTP and WebDAV mounts and the mounts' visibility through MediaProvider's FUSE are not tested on a device.
 - The selection rectangle selects among the items on screen; it does not scroll the view.
 - Ctrl and Shift do not change what a drop does (the system drag carries no keys): within a volume items move,
   across volumes they are copied. Use the clipboard for the other one.
@@ -199,6 +258,9 @@ This app is part of LineageOS for PCs and builds on:
 - [LineageOS](https://lineageos.org) ([GitHub](https://github.com/LineageOS)): the platform and build tree.
 - [The Android Open Source Project](https://source.android.com): the framework, the Kotlin compiler and the
   Jetpack Compose and AndroidX prebuilts it is built with.
+- [JSch](https://github.com/mwiede/jsch) (mwiede's maintained fork of JCraft's JSch, BSD-style license): the SFTP
+  client of the network shares.
+- [Apache Commons Net](https://commons.apache.org/proper/commons-net/) (Apache-2.0): the FTP and FTPS client.
 - [GNOME Files (Nautilus)](https://apps.gnome.org/Nautilus/): the behavior and layout reference; no code or
   assets were taken from it.
 - [freedesktop.org Trash specification](https://specifications.freedesktop.org/trash-spec/latest/): the layout

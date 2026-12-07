@@ -12,6 +12,7 @@ import org.lineageos.pcfiles.core.ListingKind
 import org.lineageos.pcfiles.core.Location
 import org.lineageos.pcfiles.core.Place
 import org.lineageos.pcfiles.core.Selection
+import org.lineageos.pcfiles.core.ShareConnection
 
 /** A snackbar text: a string, or a plural when [quantity] is set. */
 data class UiMessage(
@@ -84,6 +85,14 @@ sealed interface FilesDialog {
     data class RenameBookmark(val path: String, val label: String) : FilesDialog
 
     data object Shortcuts : FilesDialog
+
+    /** The connection form: [existing] is the saved connection being changed, [draft] what the form starts with. */
+    data class ShareEditor(val existing: ShareConnection?, val draft: ShareConnection?) : FilesDialog
+
+    /** The servers found on the network; the one picked goes into [draft]. */
+    data class ShareFinder(val draft: ShareConnection, val existing: ShareConnection?) : FilesDialog
+
+    data class ConfirmForgetShare(val connection: ShareConnection) : FilesDialog
 }
 
 /** Where a right click happened. */

@@ -1,0 +1,17 @@
+// pc-sharesd: the root service behind the network shares of Files (PcFiles). Host build: `make` in this directory.
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_binary {
+    name: "pc-sharesd",
+    system_ext_specific: true,
+    srcs: ["src/*.c"],
+    c_std: "gnu11",
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    init_rc: ["pc-sharesd.rc"],
+}

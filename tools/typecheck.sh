@@ -42,6 +42,20 @@ body = "\n".join(blocks)
 open(sys.argv[2], "w").write(f"package org.lineageos.pcfiles\n\nobject R {{\n{body}\n}}\n")
 PY
 
+# SFTP and FTP libraries of the network shares (external/jsch, external/apache-commons-net): compiled here with the
+# same source sets as their Android.bp files, since a previous build may not have them yet.
+mkdir -p "$WORK/netlibs"
+JSCH=$TOP/external/jsch/src/main
+{ find "$JSCH/java" -name '*.java' | grep -vE 'jsch/(JavaVersion|Slf4jLogger|Log4j2Logger|PageantConnector|JUnixSocketFactory|SSHAgentConnector)\.java|jce/(XDH|KeyPairGenEdDSA|SignatureEd25519|SignatureEd448|SignatureEdDSA)\.java|/jgss/|/bc/|module-info'
+  echo "$JSCH/java10/com/jcraft/jsch/JavaVersion.java"; echo "$JSCH/java11/com/jcraft/jsch/jce/XDH.java"
+  ls "$JSCH"/java15/com/jcraft/jsch/jce/*.java; } > "$WORK/jsch.txt"
+mkdir -p "$WORK/gen/com/jcraft/jsch"
+sed 's/\${versionWithoutMinus}/0/' "$JSCH/java-templates/com/jcraft/jsch/Version.java" > "$WORK/gen/com/jcraft/jsch/Version.java"
+echo "$WORK/gen/com/jcraft/jsch/Version.java" >> "$WORK/jsch.txt"
+NET=$TOP/external/apache-commons-net/src/main/java/org/apache/commons/net
+{ find "$NET" -maxdepth 1 -name '*.java'; find "$NET/ftp" "$NET/io" "$NET/util" -name '*.java'; } > "$WORK/net.txt"
+javac -J-Xmx700m -nowarn -d "$WORK/netlibs" @"$WORK/jsch.txt" @"$WORK/net.txt" 2>&1 | grep -v '^Note' || true
+jar cf "$WORK/libs/netshares.jar" -C "$WORK/netlibs" .
 CP=$(ls "$WORK"/libs/*.jar | tr '\n' ':')
 CP=$CP$INTER/external/kotlinx.coroutines/kotlinx_coroutines/linux_glibc_common/combined/kotlinx_coroutines.jar
 CP=$CP:$INTER/frameworks/base/framework-minus-apex/android_common/combined/framework.jar
@@ -50,7 +64,10 @@ CP=$CP:$INTER/libcore/core-libart/android_common_apex31/combined/core-libart.jar
 # MediaStore and PdfRenderer live in the MediaProvider module, outside framework.jar.
 CP=$CP:$INTER/packages/providers/MediaProvider/apex/framework/framework-mediaprovider.impl/android_common_apex31/combined/framework-mediaprovider.jar
 CP=$CP:$INTER/packages/providers/MediaProvider/pdf/framework-v/framework-pdf-v.impl/android_common_apex31/combined/framework-pdf-v.jar
+# ConnectivityManager and the mDNS search (NsdManager) live in the Connectivity module.
+CP=$CP:$INTER/packages/modules/Connectivity/framework/framework-connectivity.impl/android_common_apex31/combined/framework-connectivity.jar
+CP=$CP:$INTER/packages/modules/Connectivity/framework-t/framework-connectivity-t.impl/android_common_apex31/combined/framework-connectivity-t.jar
 JAVA_OPTS="-Xmx1536m" nice -n 19 "$TOP/external/kotlinc/bin/kotlinc" -no-reflect -jvm-target 21 \
   -Xplugin="$TOP/external/kotlinc/lib/compose-compiler-plugin.jar" \
-  -cp "$CP" -d "$WORK/out" "$HERE/core/src" "$HERE/src" "$WORK/gen"
+  -cp "$CP" -d "$WORK/out" "$HERE/core/src" "$HERE/src" "$WORK/gen/R.kt"
 echo "typecheck: ok"

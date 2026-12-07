@@ -23,7 +23,7 @@ object StorageRoots {
     fun primary(roots: List<StorageRoot>): StorageRoot? = roots.firstOrNull { it.isPrimary }
 }
 
-enum class PlaceKind { RECENT, HOME, DESKTOP, DOCUMENTS, DOWNLOADS, PICTURES, MUSIC, VIDEOS, TRASH, VOLUME, BOOKMARK }
+enum class PlaceKind { RECENT, HOME, DESKTOP, DOCUMENTS, DOWNLOADS, PICTURES, MUSIC, VIDEOS, TRASH, VOLUME, BOOKMARK, SHARE }
 
 /** A sidebar entry. [label] is set for volumes and bookmarks; the other kinds have a fixed text. */
 data class Place(
@@ -32,6 +32,7 @@ data class Place(
     val label: String? = null,
     val isEjectable: Boolean = false,
     val root: StorageRoot? = null,
+    val share: ShareConnection? = null,
 )
 
 object Places {
@@ -45,15 +46,21 @@ object Places {
         PlaceKind.VIDEOS to "Movies",
     )
 
-    fun build(roots: List<StorageRoot>, bookmarks: Bookmarks): List<Place> {
+    fun build(roots: List<StorageRoot>, bookmarks: Bookmarks, shares: List<ShareConnection> = emptyList()): List<Place> {
         val home = StorageRoots.primary(roots)
         val homePlaces = home?.let { buildHomePlaces(it) }.orEmpty()
         val volumes = roots.filterNot { it.isPrimary }.map { root ->
             Place(PlaceKind.VOLUME, Location.Folder(root.path), root.label, isEjectable = root.isRemovable, root = root)
         }
         val marks = bookmarks.items.map { Place(PlaceKind.BOOKMARK, Location.Folder(it.path), it.label) }
+        val network = home?.let { buildSharePlaces(it, shares) }.orEmpty()
         return listOf(Place(PlaceKind.RECENT, Location.Recent)) + homePlaces +
-            Place(PlaceKind.TRASH, Location.Trash) + volumes + marks
+            Place(PlaceKind.TRASH, Location.Trash) + volumes + marks + network
+    }
+
+    /** A saved share is a folder under the user's storage once it is mounted (see [ShareMounts]). */
+    private fun buildSharePlaces(home: StorageRoot, shares: List<ShareConnection>): List<Place> = shares.map { share ->
+        Place(PlaceKind.SHARE, Location.Folder(ShareMounts.pathFor(home.path, share)), share.name, share = share)
     }
 
     private fun buildHomePlaces(home: StorageRoot): List<Place> =
