@@ -7,4 +7,5 @@
     </style>
     <color name="icon_background">#FF3F6AC9</color>
     <color name="icon_foreground">#FFFFFFFF</color>
+    <color name="trash_glyph">#FFC4C4C4</color>
 </resources>

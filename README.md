@@ -173,7 +173,7 @@ dragged, only under the user's volumes, through URI grants.
   tells the path (the desktop's folders, the media store's) opens that folder; folders of other document
   providers are passed on to DocumentsUI. `org.lineageos.pcfiles.extra.PATH` opens a folder and
   `org.lineageos.pcfiles.extra.SELECT` selects an item in it (the desktop's "Show in Files").
-- `TrashActivity` is an alias of `MainActivity` named "Trash" with its own icon (`ic_trash`), the entry the
+- `TrashActivity` is an alias of `MainActivity` named "Trash" with its own icon (`ic_trash`, a light gray symbolic trash can with no background, like the minimal folder icons), the entry the
   desktop's Trash icon starts (Launcher3 places it once, see its README): the window opens on the Trash place,
   and `org.lineageos.pcfiles.extra.EMPTY_TRASH` (boolean) also asks to empty it, with the usual confirmation.
   `org.lineageos.pcfiles.extra.PLACE` (`recent` or `trash`) opens a place that is not a folder, which is how a
