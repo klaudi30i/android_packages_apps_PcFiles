@@ -145,7 +145,7 @@ private fun PlaceRow(vm: FilesViewModel, place: Place, isCurrent: Boolean, mount
                 onSecondary = { position -> vm.openMenu(MenuTarget.PlaceItem(place), position) },
                 onMiddle = { vm.openPlace(place, newTab = true) },
             )
-            .fileDropTarget(enabled = (folder != null && (place.share == null || place.share.id in mounted)) || isTrash, onHover = { isDropHover = it }) { uris ->
+            .fileDropTarget(enabled = (folder != null && (place.share?.let { it.id in mounted } ?: true)) || isTrash, onHover = { isDropHover = it }) { uris ->
                 folder?.let { vm.drop(uris, it) } ?: vm.dropToTrash(uris)
             }
             .padding(start = 8.dp, end = 4.dp),
