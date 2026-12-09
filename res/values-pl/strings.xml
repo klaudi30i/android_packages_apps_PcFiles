@@ -81,7 +81,7 @@
     <string name="action_restore">Przywróć</string>
     <string name="action_empty_trash">Opróżnij kosz...</string>
     <string name="action_empty_trash_short">Opróżnij kosz</string>
-    <string name="action_properties">Preferencje</string>
+    <string name="action_properties">Właściwości</string>
     <string name="action_select_all">Zaznacz wszystko</string>
     <string name="action_show_hidden">Pokaż ukryte pliki</string>
     <string name="action_reload">Odśwież</string>
